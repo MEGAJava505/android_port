@@ -1,5 +1,6 @@
 package io.github.megajava505.androidport
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -108,7 +109,7 @@ class WebRuntimeActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    @Suppress("SetJavaScriptEnabled")
+    @Suppress("SetJavaScriptEnabled", "DEPRECATION")
     private fun configure(target: WebView, payload: Path) {
         val assetLoader = WebViewAssetLoader.Builder()
             .addPathHandler(GAME_PATH, LocalGamePathHandler(payload))
@@ -195,6 +196,7 @@ class WebRuntimeActivity : ComponentActivity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
             !isGameUrl(request.url)
 
+        @SuppressLint("UseKtx")
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
             if (!isGameUrl(Uri.parse(url)) && url != "about:blank") view.stopLoading()
         }

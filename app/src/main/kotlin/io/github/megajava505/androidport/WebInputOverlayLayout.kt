@@ -1,11 +1,13 @@
 package io.github.megajava505.androidport
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.SystemClock
+import android.util.TypedValue
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -24,6 +26,7 @@ import io.github.megajava505.androidport.input.VirtualKey
  * Android rendering adapter for the platform-independent input profile model.
  * It deliberately emits normal input events instead of exposing a JavaScript bridge.
  */
+@SuppressLint("ViewConstructor")
 internal class WebInputOverlayLayout(
     context: Context,
     private val target: WebView,
@@ -78,6 +81,7 @@ internal class WebInputOverlayLayout(
     }
 }
 
+@SuppressLint("ViewConstructor")
 private class OverlayControlView(
     context: Context,
     private val control: InputControl,
@@ -90,7 +94,11 @@ private class OverlayControlView(
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textAlign = Paint.Align.CENTER
-        textSize = 14f * resources.displayMetrics.scaledDensity
+        textSize = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            14f,
+            resources.displayMetrics,
+        )
         isFakeBoldText = true
     }
     private val outlinePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -98,8 +106,10 @@ private class OverlayControlView(
         style = Paint.Style.STROKE
         strokeWidth = 1.5f * density
     }
+    private val drawBounds = RectF()
     private var heldActions = emptyList<VirtualInputAction>()
     private var isHeld = false
+    private var touchClickAlreadyDispatched = false
 
     init {
         contentDescription = control.label
@@ -110,14 +120,15 @@ private class OverlayControlView(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val radius = 14f * density
-        val bounds = RectF(0f, 0f, width.toFloat(), height.toFloat())
-        canvas.drawRoundRect(bounds, radius, radius, backgroundPaint)
-        canvas.drawRoundRect(bounds, radius, radius, outlinePaint)
+        drawBounds.set(0f, 0f, width.toFloat(), height.toFloat())
+        canvas.drawRoundRect(drawBounds, radius, radius, backgroundPaint)
+        canvas.drawRoundRect(drawBounds, radius, radius, outlinePaint)
         if (control.kind == InputControlKind.DPAD) drawDpadGuides(canvas)
         val baseline = height / 2f - (textPaint.ascent() + textPaint.descent()) / 2f
         canvas.drawText(control.label, width / 2f, baseline, textPaint)
     }
 
+    @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean = when (control.kind) {
         InputControlKind.BUTTON -> handleButton(event)
         InputControlKind.DPAD -> handleDirectional(event)
@@ -127,6 +138,15 @@ private class OverlayControlView(
 
     override fun performClick(): Boolean {
         super.performClick()
+        if (!touchClickAlreadyDispatched) {
+            val tapActions = InputLayoutEngine.actions(control, InputTrigger.TAP)
+            if (tapActions.isNotEmpty()) {
+                dispatcher.tapAll(tapActions)
+            } else {
+                dispatcher.dispatchAll(InputLayoutEngine.actions(control, InputTrigger.PRESS), pressed = true)
+                dispatcher.dispatchAll(InputLayoutEngine.actions(control, InputTrigger.RELEASE), pressed = false)
+            }
+        }
         return true
     }
 
@@ -159,7 +179,7 @@ private class OverlayControlView(
                 dispatcher.tapAll(InputLayoutEngine.actions(control, InputTrigger.TAP))
                 isHeld = false
                 isPressed = false
-                performClick()
+                reportTouchClick()
                 return true
             }
 
@@ -196,7 +216,7 @@ private class OverlayControlView(
             -> {
                 releaseHeldActions()
                 isPressed = false
-                if (event.actionMasked == MotionEvent.ACTION_UP) performClick()
+                if (event.actionMasked == MotionEvent.ACTION_UP) reportTouchClick()
                 return true
             }
 
@@ -207,6 +227,15 @@ private class OverlayControlView(
     private fun releaseHeldActions() {
         dispatcher.dispatchAll(heldActions, pressed = false)
         heldActions = emptyList()
+    }
+
+    private fun reportTouchClick() {
+        touchClickAlreadyDispatched = true
+        try {
+            performClick()
+        } finally {
+            touchClickAlreadyDispatched = false
+        }
     }
 
     private fun drawDpadGuides(canvas: Canvas) {

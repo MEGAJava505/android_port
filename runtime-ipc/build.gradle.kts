@@ -4,7 +4,7 @@ plugins {
 
 android {
     namespace = "io.github.megajava505.androidport.runtimeipc"
-    compileSdk = 37
+    compileSdk = 36
     enableKotlin = false
 
     defaultConfig {

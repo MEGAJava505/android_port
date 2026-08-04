@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "io.github.megajava505.androidport"
-    compileSdk = 37
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.megajava505.androidport"

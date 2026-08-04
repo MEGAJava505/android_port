@@ -27,7 +27,7 @@ Requirements:
 
 - JDK 17 or newer;
 - Gradle Wrapper 9.5.0 (downloaded and checksum-verified automatically);
-- Android SDK Platform 37 and Build Tools 36.0.0;
+- Android SDK Platform 36 and Build Tools 36.0.0;
 - an ARM64 Android 10+ device or emulator for the app.
 
 ```bash
