@@ -28,6 +28,7 @@ Runtime code must not write directly to the launcher's database. Future native a
 - `core:detection`: platform-independent indexing rules, detector pipeline and compatibility data models.
 - `core:adapter`: exact/subset fingerprint recipe matching and transactional reversible overlays.
 - `core:input`: validated runtime-neutral touch, keyboard, mouse and gamepad profiles.
+- `core:trust`: canonical signed payloads, pinned P-256 keys, revocation and artifact verification.
 - `core:runtime-api`: runtime manifest, session lifecycle and wire-value validation.
 - `runtime-ipc`: versioned Binder/AIDL lifecycle, diagnostics and save-location surface.
 - `core:storage`: bounded payload copying and immutable transactional game versions.

@@ -110,7 +110,7 @@
           "type": "string",
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
         },
-        "algorithm": { "const": "Ed25519" },
+        "algorithm": { "const": "ECDSA_P256_SHA256" },
         "valueBase64": {
           "type": "string",
           "contentEncoding": "base64"

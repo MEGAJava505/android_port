@@ -12,8 +12,8 @@ class RuntimeManifestValidatorTest {
         val manifest = validManifest().copy(
             signature = ManifestSignature(
                 keyId = "release-2026",
-                algorithm = "Ed25519",
-                valueBase64 = Base64.getEncoder().encodeToString(ByteArray(64)),
+                algorithm = MANIFEST_SIGNATURE_ALGORITHM,
+                valueBase64 = Base64.getEncoder().encodeToString(ByteArray(72)),
             ),
         )
 

@@ -5,6 +5,7 @@ import java.util.Base64
 
 const val RUNTIME_MANIFEST_SCHEMA_VERSION = 1
 const val RUNTIME_PLUGIN_API_VERSION = 1
+const val MANIFEST_SIGNATURE_ALGORITHM = "ECDSA_P256_SHA256"
 
 enum class RuntimeKind(val wireValue: String) {
     SPECIALIZED("specialized"),
@@ -105,12 +106,16 @@ object RuntimeManifestValidator {
             if (!keyId.matches(signature.keyId)) {
                 add("signature.keyId", "invalid-key-id", "invalid signing key identifier")
             }
-            if (signature.algorithm != "Ed25519") {
-                add("signature.algorithm", "unsupported-algorithm", "only Ed25519 is defined by schema v1")
+            if (signature.algorithm != MANIFEST_SIGNATURE_ALGORITHM) {
+                add(
+                    "signature.algorithm",
+                    "unsupported-algorithm",
+                    "only $MANIFEST_SIGNATURE_ALGORITHM is defined by schema v1",
+                )
             }
             val decoded = runCatching { Base64.getDecoder().decode(signature.valueBase64) }.getOrNull()
-            if (decoded?.size != ED25519_SIGNATURE_BYTES) {
-                add("signature.valueBase64", "invalid-signature", "must encode a 64-byte Ed25519 signature")
+            if (decoded == null || decoded.size !in MIN_ECDSA_SIGNATURE_BYTES..MAX_ECDSA_SIGNATURE_BYTES) {
+                add("signature.valueBase64", "invalid-signature", "must encode a bounded DER ECDSA signature")
             }
         }
     }
@@ -119,5 +124,6 @@ object RuntimeManifestValidator {
         add(ManifestViolation(path, code, detail))
     }
 
-    private const val ED25519_SIGNATURE_BYTES = 64
+    private const val MIN_ECDSA_SIGNATURE_BYTES = 8
+    private const val MAX_ECDSA_SIGNATURE_BYTES = 144
 }

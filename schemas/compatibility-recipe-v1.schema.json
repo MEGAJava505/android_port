@@ -38,7 +38,8 @@
       "uniqueItems": true,
       "items": { "$ref": "#/$defs/safeRelativePath" }
     },
-    "fallbackRuntimeId": { "$ref": "#/$defs/identifier" }
+    "fallbackRuntimeId": { "$ref": "#/$defs/identifier" },
+    "signature": { "$ref": "#/$defs/signature" }
   },
   "$defs": {
     "identifier": {
@@ -71,6 +72,24 @@
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
           }
+        }
+      }
+    },
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["keyId", "algorithm", "valueBase64"],
+      "properties": {
+        "keyId": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+        },
+        "algorithm": { "const": "ECDSA_P256_SHA256" },
+        "valueBase64": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 192,
+          "contentEncoding": "base64"
         }
       }
     },

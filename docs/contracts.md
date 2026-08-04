@@ -9,7 +9,7 @@ The Kotlin validators are the enforcement layer used before an object can enter 
 
 ## Runtime identity and trust
 
-A runtime declares a stable ID, semantic version, plugin API version, Android/ABI limits, supported engines, Android service entry point and capabilities. `artifactSha256` binds the manifest to the runtime artifact. The optional Ed25519 block reserves the v1 wire format for signed downloads; cryptographic verification and trust-store policy remain a separate implementation milestone.
+A runtime declares a stable ID, semantic version, plugin API version, Android/ABI limits, supported engines, Android service entry point and capabilities. `artifactSha256` binds the manifest to the runtime artifact. Schema v1 uses ECDSA P-256 with SHA-256 because Android exposes that primitive on every supported API level; the platform Ed25519 provider starts only at API 33.
 
 Native runtimes explicitly list the page sizes they support. An empty list means that the runtime contains no native code. Declaring support is metadata, not proof; CI and device tests must verify it.
 
@@ -17,4 +17,4 @@ Native runtimes explicitly list the page sizes they support. An empty list means
 
 A recipe must match at least one versioned fingerprint. Its operation set is deliberately small: disable a plugin in a prepared copy, set an allow-listed runtime option, add a launch argument, or map a save path. Every game path is relative, normalized and traversal-free.
 
-Applying recipes directly to the user's original folder is forbidden. The future adapter service must stage changes in managed storage, record a journal, and provide rollback before this contract is considered executable.
+Applying recipes directly to the user's original folder is forbidden. The core adapter store stages declarative overlays in managed storage and provides exact rollback; runtime-specific adapters still have to enforce those overlay effects without mutating the imported original.

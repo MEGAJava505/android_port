@@ -26,7 +26,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 - [x] Model ordered runtime candidates and declarative adapter operations.
 - [x] Freeze runtime manifest and compatibility recipe schemas version 1.
 - [x] Define Binder/AIDL session and diagnostic contracts (Android compilation remains in CI).
-- [ ] Validate signed runtime and compatibility manifests.
+- [x] Validate signed runtime and compatibility manifests against a pinned/revocable trust store.
 - [x] Implement transactional adapter application and rollback in the core store.
 
 ## 3. Specialized runtimes
