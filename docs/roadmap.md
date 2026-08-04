@@ -47,7 +47,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 ## 5. Shared player services
 
 - [ ] Touch mouse and configurable keyboard/gamepad overlay (shared profile v1 and initial Web/RPG Maker controls implemented; editor and other runtime adapters pending).
-- [ ] Save discovery, snapshots, export and restore.
+- [ ] Save discovery, snapshots, export and restore (bounded core snapshot/verify/restore implemented; runtime discovery and SAF UI pending).
 - [ ] Update game files without losing profiles or saves.
 - [ ] Privacy-safe diagnostics and local compatibility reports.
 - [ ] Runtime updater, signatures and rollback.
