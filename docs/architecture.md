@@ -26,7 +26,10 @@ Runtime code must not write directly to the launcher's database. Future native a
 
 - `app`: Android UI, Storage Access Framework integration and library workflow.
 - `core:detection`: platform-independent indexing rules, detector pipeline and compatibility data models.
-- `core:runtime-api`: runtime manifest v1 models and validation; Android IPC types remain future work.
+- `core:adapter`: exact/subset fingerprint recipe matching and transactional reversible overlays.
+- `core:input`: validated runtime-neutral touch, keyboard, mouse and gamepad profiles.
+- `core:runtime-api`: runtime manifest, session lifecycle and wire-value validation.
+- `runtime-ipc`: versioned Binder/AIDL lifecycle, diagnostics and save-location surface.
 - `core:storage`: bounded payload copying and immutable transactional game versions.
 - current Web runtime: a separate Android process, per-game WebView profile and managed-file HTTPS origin.
 - future runtime APKs/services: Ren'Py, Web/RPG Maker, MKXP, LÖVE, EasyRPG and Wine.
@@ -35,4 +38,4 @@ Runtime code must not write directly to the launcher's database. Future native a
 
 Imported files are untrusted. Indexing has file-count, path-depth and declared-size limits. Paths containing traversal, absolute roots or NUL characters are rejected. Detection never loads native libraries, evaluates JavaScript, imports Python/Ruby modules or starts Windows executables.
 
-The initial Web runtime has no Internet permission, rejects external requests and navigation, disables file/content URL access, exposes no JavaScript bridge, and serves only an immutable prepared payload. It requires Android WebView multi-profile support so cookies, IndexedDB and local storage are separated by game.
+The initial Web runtime has no Internet permission, rejects external requests and navigation, disables file/content URL access, exposes no JavaScript bridge, and serves only an immutable prepared payload. It requires Android WebView multi-profile support so cookies, IndexedDB and local storage are separated by game. RPG Maker MV/MZ uses the shared input-profile model to place a D-pad and mapped key buttons over that isolated view.

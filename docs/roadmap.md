@@ -25,13 +25,13 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 
 - [x] Model ordered runtime candidates and declarative adapter operations.
 - [x] Freeze runtime manifest and compatibility recipe schemas version 1.
-- [ ] Define Binder/AIDL session and diagnostic contracts.
+- [x] Define Binder/AIDL session and diagnostic contracts (Android compilation remains in CI).
 - [ ] Validate signed runtime and compatibility manifests.
-- [ ] Implement transactional adapter application and rollback.
+- [x] Implement transactional adapter application and rollback in the core store.
 
 ## 3. Specialized runtimes
 
-- [ ] Isolated HTML5 / RPG Maker MV/MZ runner (offline launch path implemented; device, save and input validation pending).
+- [ ] Isolated HTML5 / RPG Maker MV/MZ runner (offline launch and RPG Maker input path implemented; device and save validation pending).
 - [ ] LÖVE and EasyRPG modules as modularity proofs.
 - [ ] Versioned Ren'Py runtime channels.
 - [ ] MKXP runtime for RPG Maker XP/VX/VX Ace.
@@ -46,7 +46,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 
 ## 5. Shared player services
 
-- [ ] Touch mouse and configurable keyboard/gamepad overlay.
+- [ ] Touch mouse and configurable keyboard/gamepad overlay (shared profile v1 and initial Web/RPG Maker controls implemented; editor and other runtime adapters pending).
 - [ ] Save discovery, snapshots, export and restore.
 - [ ] Update game files without losing profiles or saves.
 - [ ] Privacy-safe diagnostics and local compatibility reports.

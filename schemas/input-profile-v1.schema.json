@@ -1,0 +1,133 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MEGAJava505/android_port/schemas/input-profile-v1.schema.json",
+  "title": "Android Port input profile v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "profileId", "displayName", "controls"],
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "profileId": { "$ref": "#/$defs/identifier" },
+    "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "controls": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": { "$ref": "#/$defs/control" }
+    }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:[._-][a-z0-9]+)*$"
+    },
+    "bounds": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["left", "top", "right", "bottom"],
+      "properties": {
+        "left": { "type": "number", "minimum": 0, "maximum": 1 },
+        "top": { "type": "number", "minimum": 0, "maximum": 1 },
+        "right": { "type": "number", "minimum": 0, "maximum": 1 },
+        "bottom": { "type": "number", "minimum": 0, "maximum": 1 }
+      }
+    },
+    "control": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["controlId", "kind", "bounds", "label", "bindings"],
+      "properties": {
+        "controlId": { "$ref": "#/$defs/identifier" },
+        "kind": { "enum": ["button", "dpad", "stick", "touchpad"] },
+        "bounds": { "$ref": "#/$defs/bounds" },
+        "label": { "type": "string", "maxLength": 32 },
+        "opacity": { "type": "number", "minimum": 0.05, "maximum": 1, "default": 0.65 },
+        "bindings": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 16,
+          "items": { "$ref": "#/$defs/binding" }
+        }
+      }
+    },
+    "binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trigger", "action"],
+      "properties": {
+        "trigger": {
+          "enum": [
+            "press",
+            "release",
+            "tap",
+            "long-press",
+            "move-left",
+            "move-right",
+            "move-up",
+            "move-down",
+            "move-x",
+            "move-y"
+          ]
+        },
+        "action": { "$ref": "#/$defs/action" }
+      }
+    },
+    "action": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "key"],
+          "properties": {
+            "type": { "const": "key" },
+            "key": {
+              "enum": [
+                "enter", "escape", "space", "tab", "shift", "control", "alt",
+                "arrow-left", "arrow-right", "arrow-up", "arrow-down", "page-up", "page-down",
+                "backspace", "a", "b", "c", "d", "e", "f", "q", "r", "s", "w", "x", "z"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "button"],
+          "properties": {
+            "type": { "const": "mouse-button" },
+            "button": { "enum": ["left", "right", "middle"] }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "button"],
+          "properties": {
+            "type": { "const": "gamepad-button" },
+            "button": {
+              "enum": ["a", "b", "x", "y", "left-bumper", "right-bumper", "start", "select"]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "axis"],
+          "properties": {
+            "type": { "const": "axis" },
+            "axis": {
+              "enum": ["left-x", "left-y", "right-x", "right-y", "mouse-x", "mouse-y", "scroll-x", "scroll-y"]
+            },
+            "scale": { "type": "number", "minimum": -10, "maximum": 10, "default": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type"],
+          "properties": { "type": { "const": "open-keyboard" } }
+        }
+      ]
+    }
+  }
+}

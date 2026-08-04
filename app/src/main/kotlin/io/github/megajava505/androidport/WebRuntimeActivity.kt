@@ -21,8 +21,11 @@ import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import io.github.megajava505.androidport.detection.EngineKind
 import io.github.megajava505.androidport.detection.PathResult
 import io.github.megajava505.androidport.detection.SafeRelativePath
+import io.github.megajava505.androidport.input.DefaultInputProfiles
+import io.github.megajava505.androidport.input.InputProfile
 import io.github.megajava505.androidport.storage.ManagedPayloadInstaller
 import java.io.ByteArrayInputStream
 import java.net.URLConnection
@@ -32,6 +35,7 @@ import java.util.Locale
 
 class WebRuntimeActivity : ComponentActivity() {
     private var webView: WebView? = null
+    private var runtimeView: View? = null
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
 
@@ -58,7 +62,11 @@ class WebRuntimeActivity : ComponentActivity() {
         WebViewCompat.setProfile(gameWebView, "game-${launch.gameId}")
         configure(gameWebView, payload)
         webView = gameWebView
-        setContentView(gameWebView)
+        val launchView = inputProfile(launch.inputProfileId)?.let { profile ->
+            WebInputOverlayLayout(this, gameWebView, profile)
+        } ?: gameWebView
+        runtimeView = launchView
+        setContentView(launchView)
         gameWebView.loadUrl("$ORIGIN$GAME_PATH${encodePath(entryPoint)}")
 
         onBackPressedDispatcher.addCallback(
@@ -76,6 +84,7 @@ class WebRuntimeActivity : ComponentActivity() {
     }
 
     override fun onPause() {
+        (runtimeView as? WebInputOverlayLayout)?.releasePressedControls()
         webView?.onPause()
         super.onPause()
     }
@@ -95,6 +104,7 @@ class WebRuntimeActivity : ComponentActivity() {
             destroy()
         }
         webView = null
+        runtimeView = null
         super.onDestroy()
     }
 
@@ -153,12 +163,12 @@ class WebRuntimeActivity : ComponentActivity() {
     }
 
     private fun leaveFullscreen() {
-        val currentWebView = webView ?: return
+        val currentRuntimeView = runtimeView ?: return
         if (fullscreenView == null) return
         fullscreenView = null
         fullscreenCallback?.onCustomViewHidden()
         fullscreenCallback = null
-        setContentView(currentWebView)
+        setContentView(currentRuntimeView)
     }
 
     private fun fail(message: Int) {
@@ -243,13 +253,15 @@ class WebRuntimeActivity : ComponentActivity() {
         val gameId: String,
         val versionId: String,
         val entryPoint: String,
+        val inputProfileId: String?,
     ) {
         companion object {
             fun from(intent: Intent): WebLaunchRequest? {
                 val gameId = intent.getStringExtra(EXTRA_GAME_ID) ?: return null
                 val versionId = intent.getStringExtra(EXTRA_VERSION_ID) ?: return null
                 val entryPoint = intent.getStringExtra(EXTRA_ENTRY_POINT) ?: return null
-                return WebLaunchRequest(gameId, versionId, entryPoint)
+                val inputProfileId = intent.getStringExtra(EXTRA_INPUT_PROFILE_ID)
+                return WebLaunchRequest(gameId, versionId, entryPoint, inputProfileId)
             }
         }
     }
@@ -259,6 +271,7 @@ class WebRuntimeActivity : ComponentActivity() {
         private const val EXTRA_GAME_ID = "game-id"
         private const val EXTRA_VERSION_ID = "version-id"
         private const val EXTRA_ENTRY_POINT = "entry-point"
+        private const val EXTRA_INPUT_PROFILE_ID = "input-profile-id"
         private const val DOMAIN = "appassets.androidplatform.net"
         private const val ORIGIN = "https://$DOMAIN"
         private const val GAME_PATH = "/game/"
@@ -267,13 +280,25 @@ class WebRuntimeActivity : ComponentActivity() {
         fun intent(context: Context, game: ImportedGame): Intent? {
             val versionId = game.fingerprint.values["structure.v1"] ?: return null
             val entryPoint = game.detection.primary.entryPoint ?: return null
-            return Intent(context, WebRuntimeActivity::class.java)
+            val launchIntent = Intent(context, WebRuntimeActivity::class.java)
                 .putExtra(EXTRA_GAME_ID, game.id)
                 .putExtra(EXTRA_VERSION_ID, versionId)
                 .putExtra(EXTRA_ENTRY_POINT, entryPoint)
+            if (game.detection.primary.engine in RPG_MAKER_WEB_ENGINES) {
+                launchIntent.putExtra(EXTRA_INPUT_PROFILE_ID, DefaultInputProfiles.rpgMaker.profileId)
+            }
+            return launchIntent
+        }
+
+        private fun inputProfile(profileId: String?): InputProfile? = when (profileId) {
+            DefaultInputProfiles.rpgMaker.profileId -> DefaultInputProfiles.rpgMaker
+            DefaultInputProfiles.visualNovel.profileId -> DefaultInputProfiles.visualNovel
+            else -> null
         }
 
         private fun encodePath(path: String): String =
             path.split('/').joinToString("/") { segment -> Uri.encode(segment) }
+
+        private val RPG_MAKER_WEB_ENGINES = setOf(EngineKind.RPG_MAKER_MV, EngineKind.RPG_MAKER_MZ)
     }
 }

@@ -1,5 +1,7 @@
 package io.github.megajava505.androidport.detection
 
+import java.util.Locale
+
 data class GameFingerprint(
     val algorithm: String,
     val values: Map<String, String>,
@@ -33,7 +35,7 @@ sealed interface AdapterOperation {
 object CompatibilityRecipeValidator {
     const val SCHEMA_VERSION = 1
 
-    private val identifier = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+    private val identifier = Regex("^[a-z0-9]+(?:[._-][a-z0-9]+)*$")
     private val fingerprintAlgorithm = Regex("^[a-z0-9][a-z0-9._-]{0,63}$")
     private val fingerprintKey = Regex("^[A-Za-z0-9][A-Za-z0-9._:/-]{0,511}$")
     private val fingerprintValue = Regex("^[0-9a-f]{64}$")
@@ -94,6 +96,15 @@ object CompatibilityRecipeValidator {
                 is AdapterOperation.AddLaunchArgument ->
                     validateText("$prefix.value", operation.value, MAX_ARGUMENT_LENGTH, allowBlank = false)
             }
+        }
+        val optionKeys = recipe.operations.filterIsInstance<AdapterOperation.SetRuntimeOption>().map { it.key }
+        if (optionKeys.distinct().size != optionKeys.size) {
+            add("operations", "duplicate-option", "a runtime option may be assigned only once")
+        }
+        val disabledPaths = recipe.operations.filterIsInstance<AdapterOperation.DisablePlugin>()
+            .map { it.relativePath.lowercase(Locale.ROOT) }
+        if (disabledPaths.distinct().size != disabledPaths.size) {
+            add("operations", "duplicate-disabled-path", "a plugin path may be disabled only once")
         }
         recipe.savePaths.forEachIndexed { index, path -> validatePath("savePaths[$index]", path) }
         if (recipe.savePaths.distinctBy(String::lowercase).size != recipe.savePaths.size) {

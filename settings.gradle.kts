@@ -16,9 +16,12 @@ dependencyResolutionManagement {
 
 rootProject.name = "android-port"
 include(":core:detection")
+include(":core:adapter")
 include(":core:runtime-api")
 include(":core:storage")
+include(":core:input")
 
 if (!providers.gradleProperty("skipAndroid").isPresent) {
+    include(":runtime-ipc")
     include(":app")
 }

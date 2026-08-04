@@ -43,7 +43,9 @@ android {
 
 dependencies {
     implementation(project(":core:detection"))
+    implementation(project(":core:input"))
     implementation(project(":core:storage"))
+    implementation(project(":runtime-ipc"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
