@@ -1,0 +1,122 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/MEGAJava505/android_port/schemas/compatibility-recipe-v1.schema.json",
+  "title": "Android Port compatibility recipe v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "adapterId",
+    "schemaVersion",
+    "fingerprints",
+    "runtimeId",
+    "operations",
+    "savePaths"
+  ],
+  "properties": {
+    "adapterId": { "$ref": "#/$defs/identifier" },
+    "schemaVersion": { "const": 1 },
+    "fingerprints": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 32,
+      "items": { "$ref": "#/$defs/fingerprint" }
+    },
+    "runtimeId": { "$ref": "#/$defs/identifier" },
+    "runtimeVersionConstraint": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "operations": {
+      "type": "array",
+      "maxItems": 128,
+      "items": { "$ref": "#/$defs/operation" }
+    },
+    "inputProfileId": { "$ref": "#/$defs/identifier" },
+    "savePaths": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "$ref": "#/$defs/safeRelativePath" }
+    },
+    "fallbackRuntimeId": { "$ref": "#/$defs/identifier" }
+  },
+  "$defs": {
+    "identifier": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    },
+    "safeRelativePath": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "^(?!/)(?![A-Za-z]:)(?!\\.\\.(?:/|$))(?!.*\\/\\.\\.(?:/|$))(?!.*\\\\).+$"
+    },
+    "fingerprint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "values"],
+      "properties": {
+        "algorithm": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$"
+        },
+        "values": {
+          "type": "object",
+          "minProperties": 1,
+          "maxProperties": 64,
+          "propertyNames": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._:/-]{0,511}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "operation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "relativePath"],
+          "properties": {
+            "type": { "const": "disable-plugin" },
+            "relativePath": { "$ref": "#/$defs/safeRelativePath" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "key", "value"],
+          "properties": {
+            "type": { "const": "set-runtime-option" },
+            "key": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+            },
+            "value": { "type": "string", "maxLength": 4096 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "value"],
+          "properties": {
+            "type": { "const": "add-launch-argument" },
+            "value": { "type": "string", "minLength": 1, "maxLength": 1024 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "relativePath"],
+          "properties": {
+            "type": { "const": "map-save-path" },
+            "relativePath": { "$ref": "#/$defs/safeRelativePath" }
+          }
+        }
+      ]
+    }
+  }
+}

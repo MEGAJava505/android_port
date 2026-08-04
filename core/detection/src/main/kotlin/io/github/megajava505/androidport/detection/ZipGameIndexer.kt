@@ -16,6 +16,7 @@ object ZipGameIndexer {
         val warnings = mutableListOf<IndexWarning>()
         var declaredBytes = 0L
         var visitedEntries = 0
+        var analyzedExecutables = 0
 
         val entries = zipFile.entries()
         while (entries.hasMoreElements()) {
@@ -47,9 +48,28 @@ object ZipGameIndexer {
                 }
                 declaredBytes += size
             }
-            files += GameFile(normalized, size)
+            val peMetadata = if (
+                normalized.endsWith(".exe", ignoreCase = true) &&
+                analyzedExecutables < MAX_PE_FILES
+            ) {
+                analyzedExecutables += 1
+                runCatching {
+                    zipFile.getInputStream(entry).use(PeAnalyzer::analyze)
+                }.getOrElse { error ->
+                    warnings += IndexWarning(
+                        "pe-analysis-failed",
+                        "$normalized: ${error.message ?: error.javaClass.simpleName}",
+                    )
+                    null
+                }
+            } else {
+                null
+            }
+            files += GameFile(normalized, size, peMetadata)
         }
 
         return GameFileIndex.fromFiles(files, warnings)
     }
+
+    private const val MAX_PE_FILES = 16
 }

@@ -178,6 +178,7 @@ private object GodotDetector : EngineDetector {
 private object UnityDetector : EngineDetector {
     override fun detect(index: GameFileIndex): EngineMatch? {
         val player = index.firstPath { it.endsWith("UnityPlayer.dll", true) } ?: return null
+        val executable = index.executableCandidateFiles().firstOrNull()
         val dataDirectory = index.anyPath { it.contains("_Data/", true) }
         val il2Cpp = index.hasFileName("GameAssembly.dll")
         val mono = index.anyPath { it.contains("/Managed/Assembly-CSharp.dll", true) }
@@ -189,15 +190,21 @@ private object UnityDetector : EngineDetector {
         return match(
             engine = EngineKind.UNITY,
             confidence = confidence,
-            entryPoint = index.executableCandidates().firstOrNull(),
-            architecture = GuestArchitecture.UNKNOWN,
+            entryPoint = executable?.path,
+            architecture = executable?.peMetadata?.architecture ?: GuestArchitecture.UNKNOWN,
             marker = player,
             description = when {
                 il2Cpp -> "Unity IL2CPP Windows build"
                 mono -> "Unity Mono Windows build"
                 else -> "Unity Windows player"
             },
-            candidates = listOf(runtime("wine-box64", 100, "Windows Unity player requires Wine/Box64")),
+            candidates = listOf(
+                runtime(
+                    wineRuntimeFor(executable?.peMetadata?.architecture),
+                    100,
+                    "Windows Unity player requires the Windows compatibility layer",
+                ),
+            ),
         )
     }
 }
@@ -222,13 +229,21 @@ private object UnrealDetector : EngineDetector {
 private object GameMakerDetector : EngineDetector {
     override fun detect(index: GameFileIndex): EngineMatch? {
         val data = index.firstPath { it.endsWith("data.win", true) } ?: return null
+        val executable = index.executableCandidateFiles().firstOrNull()
         return match(
             engine = EngineKind.GAME_MAKER,
             confidence = 96,
-            entryPoint = index.executableCandidates().firstOrNull(),
+            entryPoint = executable?.path,
+            architecture = executable?.peMetadata?.architecture ?: GuestArchitecture.UNKNOWN,
             marker = data,
             description = "GameMaker Windows data file",
-            candidates = listOf(runtime("wine-box64", 100, "The Windows runner remains platform-specific")),
+            candidates = listOf(
+                runtime(
+                    wineRuntimeFor(executable?.peMetadata?.architecture),
+                    100,
+                    "The Windows runner remains platform-specific",
+                ),
+            ),
         )
     }
 }
@@ -316,14 +331,22 @@ private object HtmlDetector : EngineDetector {
 
 private object WindowsDetector : EngineDetector {
     override fun detect(index: GameFileIndex): EngineMatch? {
-        val executable = index.executableCandidates().firstOrNull() ?: return null
+        val executable = index.executableCandidateFiles().firstOrNull() ?: return null
+        val architecture = executable.peMetadata?.architecture ?: GuestArchitecture.UNKNOWN
         return match(
             engine = EngineKind.WINDOWS,
             confidence = 30,
-            entryPoint = executable,
-            marker = executable,
+            entryPoint = executable.path,
+            architecture = architecture,
+            marker = executable.path,
             description = "Unknown Windows executable",
-            candidates = listOf(runtime("wine-safe", 60, "Unknown executable: isolated profile and extended logging")),
+            candidates = listOf(
+                runtime(
+                    if (architecture == GuestArchitecture.UNKNOWN) "wine-safe" else wineRuntimeFor(architecture),
+                    60,
+                    "Unknown executable: isolated profile and extended logging",
+                ),
+            ),
         )
     }
 }
@@ -346,3 +369,10 @@ private fun match(
 )
 
 private fun runtime(id: String, score: Int, reason: String) = RuntimeCandidate(id, score, reason)
+
+private fun wineRuntimeFor(architecture: GuestArchitecture?): String = when (architecture) {
+    GuestArchitecture.X86 -> "wine-x86"
+    GuestArchitecture.X86_64 -> "wine-box64"
+    GuestArchitecture.ARM64 -> "wine-arm64"
+    GuestArchitecture.UNKNOWN, null -> "wine-box64"
+}

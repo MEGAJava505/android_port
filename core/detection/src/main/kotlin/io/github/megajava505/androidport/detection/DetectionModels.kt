@@ -25,6 +25,7 @@ enum class EngineKind {
 enum class GuestArchitecture {
     X86,
     X86_64,
+    ARM64,
     UNKNOWN,
 }
 

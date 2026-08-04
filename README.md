@@ -13,10 +13,11 @@ The repository currently contains the first vertical slice:
 - bounded, non-executing file indexing;
 - an atomically persisted local library containing metadata and URI references, never game data;
 - engine detection for Ren'Py, RPG Maker, HTML5, LÖVE, Godot, Unity, GameMaker, Unreal and generic Windows PE layouts;
-- data models for ordered runtime candidates and game-specific compatibility recipes;
+- passive PE metadata parsing and versioned fingerprints from structure plus selected file hashes;
+- validated runtime manifest and compatibility recipe schemas v1;
 - JVM unit tests using synthetic game structures only.
 
-Runtime execution, managed extraction, persistent library storage, input overlays, save management and Wine integration are planned next. See [deep-research-report.md](deep-research-report.md) for the full research and implementation plan.
+Runtime execution, managed extraction, input overlays, save management and Wine integration are planned next. See [deep-research-report.md](deep-research-report.md) for the full research and implementation plan.
 
 ## Build
 
@@ -27,14 +28,14 @@ Requirements:
 - an ARM64 Android 10+ device or emulator for the app.
 
 ```bash
-./gradlew :core:detection:test
+./gradlew -PskipAndroid test
 ./gradlew :app:assembleDebug
 ```
 
 When the Android SDK is not installed, the pure detector tests can be run without configuring the Android module:
 
 ```bash
-./gradlew -PskipAndroid :core:detection:test
+./gradlew -PskipAndroid test
 ```
 
 On Windows use `gradlew.bat` instead of `./gradlew`.

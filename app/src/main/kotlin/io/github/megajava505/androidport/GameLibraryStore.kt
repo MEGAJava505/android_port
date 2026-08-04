@@ -7,6 +7,7 @@ import io.github.megajava505.androidport.detection.DetectionResult
 import io.github.megajava505.androidport.detection.EngineKind
 import io.github.megajava505.androidport.detection.EngineMatch
 import io.github.megajava505.androidport.detection.GuestArchitecture
+import io.github.megajava505.androidport.detection.GameFingerprint
 import io.github.megajava505.androidport.detection.IndexWarning
 import io.github.megajava505.androidport.detection.RuntimeCandidate
 import org.json.JSONArray
@@ -61,6 +62,10 @@ class GameLibraryStore(context: Context) {
             .put("confidence", primary.confidence)
             .put("entryPoint", primary.entryPoint)
             .put("architecture", primary.architecture.name)
+            .put("fingerprint", JSONObject().apply {
+                put("algorithm", game.fingerprint.algorithm)
+                put("values", JSONObject(game.fingerprint.values))
+            })
             .put("runtimeCandidates", JSONArray().apply {
                 primary.runtimeCandidates.forEach { candidate ->
                     put(
@@ -100,6 +105,11 @@ class GameLibraryStore(context: Context) {
             runtimeCandidates = candidates,
         )
         val warningCount = json.optInt("warningCount").coerceAtLeast(0)
+        val fingerprintJson = json.optJSONObject("fingerprint")
+        val fingerprintValuesJson = fingerprintJson?.optJSONObject("values") ?: JSONObject()
+        val fingerprintValues = buildMap {
+            fingerprintValuesJson.keys().forEach { key -> put(key, fingerprintValuesJson.getString(key)) }
+        }
         ImportedGame(
             id = json.getString("id"),
             title = json.getString("title"),
@@ -109,6 +119,10 @@ class GameLibraryStore(context: Context) {
                 primary,
                 emptyList(),
                 List(warningCount) { IndexWarning("persisted-warning", "details not persisted") },
+            ),
+            fingerprint = GameFingerprint(
+                algorithm = fingerprintJson?.optString("algorithm").orEmpty(),
+                values = fingerprintValues,
             ),
         )
     }.getOrNull()

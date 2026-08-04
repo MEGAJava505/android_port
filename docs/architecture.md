@@ -26,7 +26,7 @@ Runtime code must not write directly to the launcher's database. Future native a
 
 - `app`: Android UI, Storage Access Framework integration and library workflow.
 - `core:detection`: platform-independent indexing rules, detector pipeline and compatibility data models.
-- future `runtime-api`: versioned runtime manifest and IPC types.
+- `core:runtime-api`: runtime manifest v1 models and validation; Android IPC types remain future work.
 - future runtime APKs/services: Ren'Py, Web/RPG Maker, MKXP, LÖVE, EasyRPG and Wine.
 
 ## Trust boundaries

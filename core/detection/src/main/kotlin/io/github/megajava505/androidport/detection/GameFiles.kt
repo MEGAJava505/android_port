@@ -5,6 +5,7 @@ import java.util.Locale
 data class GameFile(
     val path: String,
     val size: Long? = null,
+    val peMetadata: PeMetadata? = null,
 )
 
 data class IndexWarning(
@@ -34,18 +35,19 @@ class GameFileIndex private constructor(
 
     fun firstPath(predicate: (String) -> Boolean): String? = files.firstOrNull { predicate(it.path) }?.path
 
-    fun executableCandidates(): List<String> = files
+    fun executableCandidateFiles(): List<GameFile> = files
         .asSequence()
-        .map(GameFile::path)
-        .filter { it.endsWith(".exe", ignoreCase = true) }
-        .filterNot { path ->
-            val name = path.substringAfterLast('/')
+        .filter { it.path.endsWith(".exe", ignoreCase = true) }
+        .filterNot { file ->
+            val name = file.path.substringAfterLast('/')
             name.startsWith("UnityCrashHandler", ignoreCase = true) ||
                 name.contains("vcredist", ignoreCase = true) ||
-                path.contains("/redist/", ignoreCase = true)
+                file.path.contains("/redist/", ignoreCase = true)
         }
-        .sortedBy { it.count { character -> character == '/' } }
+        .sortedBy { it.path.count { character -> character == '/' } }
         .toList()
+
+    fun executableCandidates(): List<String> = executableCandidateFiles().map(GameFile::path)
 
     companion object {
         fun fromPaths(paths: Iterable<String>): GameFileIndex = fromFiles(paths.map(::GameFile))

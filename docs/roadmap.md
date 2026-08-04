@@ -18,13 +18,13 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 - [x] Detect the initial engine families with synthetic tests.
 - [ ] Copy a selected game into managed storage with transactional cleanup.
 - [ ] Add 7z and tar import with the same safety limits.
-- [ ] Parse PE headers without executing the file.
-- [ ] Build versioned content fingerprints.
+- [x] Parse PE headers without executing the file.
+- [x] Build versioned content fingerprints.
 
 ## 2. Runtime and adapter contracts
 
 - [x] Model ordered runtime candidates and declarative adapter operations.
-- [ ] Freeze runtime manifest schema version 1.
+- [x] Freeze runtime manifest and compatibility recipe schemas version 1.
 - [ ] Define Binder/AIDL session and diagnostic contracts.
 - [ ] Validate signed runtime and compatibility manifests.
 - [ ] Implement transactional adapter application and rollback.
