@@ -67,7 +67,10 @@ class AndroidGameIndexer(
 
     fun displayName(uri: Uri): String {
         context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-            if (cursor.moveToFirst()) return cursor.getString(0)
+            if (cursor.moveToFirst()) {
+                val value = cursor.getString(0)
+                if (!value.isNullOrBlank()) return value
+            }
         }
         return uri.lastPathSegment?.substringAfterLast(':') ?: "Imported game"
     }

@@ -11,6 +11,7 @@ The repository currently contains the first vertical slice:
 - a Kotlin/Jetpack Compose Android shell;
 - folder and ZIP selection through Android Storage Access Framework;
 - bounded, non-executing file indexing;
+- an atomically persisted local library containing metadata and URI references, never game data;
 - engine detection for Ren'Py, RPG Maker, HTML5, LÖVE, Godot, Unity, GameMaker, Unreal and generic Windows PE layouts;
 - data models for ordered runtime candidates and game-specific compatibility recipes;
 - JVM unit tests using synthetic game structures only.

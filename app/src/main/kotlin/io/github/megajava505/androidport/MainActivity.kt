@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
@@ -43,11 +44,14 @@ class MainActivity : ComponentActivity() {
     private val library = mutableStateListOf<ImportedGame>()
     private val scanExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private lateinit var indexer: AndroidGameIndexer
+    private lateinit var store: GameLibraryStore
     private var status by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         indexer = AndroidGameIndexer(applicationContext)
+        store = GameLibraryStore(applicationContext)
+        library += store.load()
         setContent {
             AndroidPortTheme {
                 LibraryScreen(
@@ -81,6 +85,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     library.removeAll { it.sourceUri == game.sourceUri }
                     library += game
+                    store.save(library)
                     status = null
                 }
             }.onFailure { error ->
@@ -204,4 +209,4 @@ private fun AndroidPortTheme(content: @Composable () -> Unit) {
 private fun EngineKind.displayName(): String = name
     .lowercase()
     .split('_')
-    .joinToString(" ") { word -> word.replaceFirstChar(Char::uppercaseChar) }
+    .joinToString(" ") { word -> word.replaceFirstChar { it.uppercaseChar() } }

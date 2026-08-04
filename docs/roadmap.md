@@ -1,0 +1,59 @@
+# Delivery roadmap
+
+This tracker mirrors the full plan in `deep-research-report.md`; it does not replace or reduce that plan.
+
+## 0. Repository and reproducible build
+
+- [x] Initialize Git repository and Gradle Wrapper with a pinned distribution checksum.
+- [x] Add CI definitions for JVM tests and Android debug assembly.
+- [x] Start a machine-readable third-party component registry.
+- [ ] Choose the project-wide source license before accepting outside contributions.
+
+## 1. Import, library and passive detection
+
+- [x] Select a folder through Storage Access Framework.
+- [x] Select and index ZIP central-directory metadata without extracting game code.
+- [x] Reject traversal and bound path depth, file count and declared archive size.
+- [x] Persist imported game metadata and URI access locally.
+- [x] Detect the initial engine families with synthetic tests.
+- [ ] Copy a selected game into managed storage with transactional cleanup.
+- [ ] Add 7z and tar import with the same safety limits.
+- [ ] Parse PE headers without executing the file.
+- [ ] Build versioned content fingerprints.
+
+## 2. Runtime and adapter contracts
+
+- [x] Model ordered runtime candidates and declarative adapter operations.
+- [ ] Freeze runtime manifest schema version 1.
+- [ ] Define Binder/AIDL session and diagnostic contracts.
+- [ ] Validate signed runtime and compatibility manifests.
+- [ ] Implement transactional adapter application and rollback.
+
+## 3. Specialized runtimes
+
+- [ ] Isolated HTML5 / RPG Maker MV/MZ runner.
+- [ ] LÖVE and EasyRPG modules as modularity proofs.
+- [ ] Versioned Ren'Py runtime channels.
+- [ ] MKXP runtime for RPG Maker XP/VX/VX Ace.
+- [ ] Later: Ruffle, KiriKiri and compatible Godot runners.
+
+## 4. Windows fallback
+
+- [ ] Evaluate a maintained Winlator base and record all licenses.
+- [ ] Isolated Wine prefixes and Box64/32 profiles.
+- [ ] DXVK, WineD3D and VKD3D bundles with device constraints.
+- [ ] Adreno and Mali test matrix.
+
+## 5. Shared player services
+
+- [ ] Touch mouse and configurable keyboard/gamepad overlay.
+- [ ] Save discovery, snapshots, export and restore.
+- [ ] Update game files without losing profiles or saves.
+- [ ] Privacy-safe diagnostics and local compatibility reports.
+- [ ] Runtime updater, signatures and rollback.
+
+## 6. Optional later work
+
+- [ ] Desktop companion and Sunshine/Moonlight fallback.
+- [ ] Shared compatibility reports and presets, opt-in only.
+- [ ] Additional game-specific adapters based on reproducible failures.
