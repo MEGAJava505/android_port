@@ -17,7 +17,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 - [x] Persist imported game metadata and URI access locally.
 - [x] Detect the initial engine families with synthetic tests.
 - [x] Copy a selected game into fingerprint-versioned managed storage with transactional cleanup.
-- [ ] Add 7z and tar import with the same safety limits.
+- [x] Add 7z and tar import with the same safety limits (including gzip, bzip2 and XZ-compressed TAR).
 - [x] Parse PE headers without executing the file.
 - [x] Build versioned content fingerprints.
 

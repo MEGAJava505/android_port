@@ -9,7 +9,7 @@ The project does **not** distribute games, bypass DRM, scrape storefronts, or in
 The repository currently contains the first vertical slice:
 
 - a Kotlin/Jetpack Compose Android shell;
-- folder and ZIP selection through Android Storage Access Framework;
+- folder and ZIP/7z/TAR selection through Android Storage Access Framework;
 - bounded, non-executing file indexing;
 - an atomically persisted local library containing metadata and URI references, never game data;
 - transactional, fingerprint-versioned working copies in app-managed storage;

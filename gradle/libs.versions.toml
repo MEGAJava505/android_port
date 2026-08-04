@@ -6,6 +6,8 @@ activity-compose = "1.13.0"
 documentfile = "1.1.0"
 webkit = "1.16.0"
 junit = "4.13.2"
+commons-compress = "1.28.0"
+xz = "1.12"
 
 [libraries]
 androidx-compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose-bom" }
@@ -16,6 +18,8 @@ androidx-activity-compose = { module = "androidx.activity:activity-compose", ver
 androidx-documentfile = { module = "androidx.documentfile:documentfile", version.ref = "documentfile" }
 androidx-webkit = { module = "androidx.webkit:webkit", version.ref = "webkit" }
 junit = { module = "junit:junit", version.ref = "junit" }
+commons-compress = { module = "org.apache.commons:commons-compress", version.ref = "commons-compress" }
+xz = { module = "org.tukaani:xz", version.ref = "xz" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

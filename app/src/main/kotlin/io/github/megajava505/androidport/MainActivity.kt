@@ -87,7 +87,7 @@ class MainActivity : ComponentActivity() {
         status = getString(R.string.scanning, displayName)
         scanExecutor.execute {
             runCatching {
-                if (archive) indexer.indexZip(uri) else indexer.indexTree(uri)
+                if (archive) indexer.indexArchive(uri) else indexer.indexTree(uri)
             }.onSuccess { game ->
                 runOnUiThread {
                     library.filter { it.sourceUri == game.sourceUri }
@@ -168,8 +168,20 @@ private fun LibraryScreen(
                     Button(onClick = { folderPicker.launch(null) }) {
                         Text(stringResource(R.string.choose_folder))
                     }
-                    Button(onClick = { archivePicker.launch(arrayOf("application/zip", "application/octet-stream")) }) {
-                        Text(stringResource(R.string.choose_zip))
+                    Button(onClick = {
+                        archivePicker.launch(
+                            arrayOf(
+                                "application/zip",
+                                "application/x-7z-compressed",
+                                "application/x-tar",
+                                "application/gzip",
+                                "application/x-bzip2",
+                                "application/x-xz",
+                                "application/octet-stream",
+                            ),
+                        )
+                    }) {
+                        Text(stringResource(R.string.choose_archive))
                     }
                 }
             }

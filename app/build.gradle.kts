@@ -43,6 +43,7 @@ android {
 
 dependencies {
     implementation(project(":core:detection"))
+    implementation(project(":core:archives"))
     implementation(project(":core:input"))
     implementation(project(":core:storage"))
     implementation(project(":runtime-ipc"))

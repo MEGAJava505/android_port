@@ -21,3 +21,48 @@ license = "Apache-2.0"
 modifications = "none"
 build_scripts = "Gradle dependency only"
 notices = "Provides compatibility APIs and WebViewAssetLoader"
+
+[[component]]
+name = "Apache Commons Compress"
+version = "1.28.0"
+source = "https://commons.apache.org/proper/commons-compress/"
+license = "Apache-2.0"
+modifications = "none"
+build_scripts = "Gradle dependency only"
+notices = "Reads bounded TAR and 7z game archives"
+
+[[component]]
+name = "XZ for Java"
+version = "1.12"
+source = "https://tukaani.org/xz/java.html"
+license = "0BSD"
+modifications = "none"
+build_scripts = "Gradle dependency only"
+notices = "Provides LZMA2 and XZ decoding for 7z and compressed TAR archives"
+
+[[component]]
+name = "Apache Commons Codec"
+version = "1.19.0"
+source = "https://commons.apache.org/proper/commons-codec/"
+license = "Apache-2.0"
+modifications = "none"
+build_scripts = "Transitive Gradle dependency of Commons Compress"
+notices = "Bundled transitively in the Android runtime classpath"
+
+[[component]]
+name = "Apache Commons IO"
+version = "2.20.0"
+source = "https://commons.apache.org/proper/commons-io/"
+license = "Apache-2.0"
+modifications = "none"
+build_scripts = "Transitive Gradle dependency of Commons Compress"
+notices = "Used by Commons Compress builders and stream utilities"
+
+[[component]]
+name = "Apache Commons Lang"
+version = "3.18.0"
+source = "https://commons.apache.org/proper/commons-lang/"
+license = "Apache-2.0"
+modifications = "none"
+build_scripts = "Transitive Gradle dependency of Commons Compress"
+notices = "Bundled transitively in the Android runtime classpath"

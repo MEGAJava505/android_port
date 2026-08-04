@@ -4,7 +4,9 @@ import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.documentfile.provider.DocumentFile
-import io.github.megajava505.androidport.detection.ArchiveLimits
+import io.github.megajava505.androidport.archives.ArchiveGameIndexer
+import io.github.megajava505.androidport.archives.GameArchiveContainer
+import io.github.megajava505.androidport.archives.GameArchiveFormat
 import io.github.megajava505.androidport.detection.DetectorPipeline
 import io.github.megajava505.androidport.detection.DetectionResult
 import io.github.megajava505.androidport.detection.DetectionEvidence
@@ -20,14 +22,11 @@ import io.github.megajava505.androidport.detection.SafeRelativePath
 import io.github.megajava505.androidport.detection.RuntimeCandidate
 import io.github.megajava505.androidport.detection.WebRuntimeDecision
 import io.github.megajava505.androidport.detection.WebRuntimeProbe
-import io.github.megajava505.androidport.detection.ZipGameIndexer
 import java.io.File
 import java.io.IOException
 import java.util.ArrayDeque
 import java.util.Locale
-import java.util.zip.ZipEntry
 import java.util.UUID
-import java.util.zip.ZipFile
 
 data class ImportedGame(
     val id: String,
@@ -42,6 +41,8 @@ data class ImportedGame(
 enum class ImportSourceKind {
     DOCUMENT_TREE,
     ZIP_ARCHIVE,
+    SEVEN_Z_ARCHIVE,
+    TAR_ARCHIVE,
 }
 
 class AndroidGameIndexer(
@@ -58,10 +59,10 @@ class AndroidGameIndexer(
         return imported(uri, root.name ?: displayName(uri), ImportSourceKind.DOCUMENT_TREE, scan.index, reader)
     }
 
-    fun indexZip(uri: Uri): ImportedGame {
+    fun indexArchive(uri: Uri): ImportedGame {
         val title = displayName(uri)
         val tempDirectory = File(context.cacheDir, "import-scan").apply { mkdirs() }
-        val tempFile = File.createTempFile("scan-", ".zip", tempDirectory)
+        val tempFile = File.createTempFile("scan-", ".archive", tempDirectory)
         try {
             context.contentResolver.openInputStream(uri).use { input ->
                 if (input == null) throw IOException("the selected document cannot be opened")
@@ -80,13 +81,26 @@ class AndroidGameIndexer(
                 }
             }
 
-            return ZipFile(tempFile).use { archive ->
-                val index = ZipGameIndexer.index(archive, ArchiveLimits())
-                val entries = normalizedEntries(archive)
-                val reader = GameContentReader { relativePath ->
-                    entries[relativePath.lowercase(Locale.ROOT)]?.let(archive::getInputStream)
+            return GameArchiveContainer.open(
+                archivePath = tempFile.toPath(),
+                temporaryDirectory = tempDirectory.toPath(),
+                fileNameHint = title,
+                maxArchiveBytes = MAX_ARCHIVE_BYTES,
+            ).use { archive ->
+                val index = ArchiveGameIndexer.index(archive)
+                val reader = ArchiveGameIndexer.contentReader(archive)
+                val sourceKind = when (archive.format) {
+                    GameArchiveFormat.ZIP -> ImportSourceKind.ZIP_ARCHIVE
+                    GameArchiveFormat.SEVEN_Z -> ImportSourceKind.SEVEN_Z_ARCHIVE
+                    GameArchiveFormat.TAR -> ImportSourceKind.TAR_ARCHIVE
                 }
-                imported(uri, title.removeSuffix(".zip"), ImportSourceKind.ZIP_ARCHIVE, index, reader)
+                imported(
+                    uri,
+                    GameArchiveContainer.titleWithoutArchiveSuffix(title),
+                    sourceKind,
+                    index,
+                    reader,
+                )
             }
         } finally {
             tempFile.delete()
@@ -217,17 +231,6 @@ class AndroidGameIndexer(
         }
 
         return TreeScan(GameFileIndex.fromFiles(files, warnings), fileUris)
-    }
-
-    private fun normalizedEntries(archive: ZipFile): Map<String, ZipEntry> = buildMap {
-        archive.entries().asSequence()
-            .filterNot(ZipEntry::isDirectory)
-            .forEach { entry ->
-                when (val safePath = SafeRelativePath.normalize(entry.name)) {
-                    is PathResult.Valid -> putIfAbsent(safePath.path.lowercase(Locale.ROOT), entry)
-                    is PathResult.Invalid -> Unit
-                }
-            }
     }
 
     private data class TreeScan(

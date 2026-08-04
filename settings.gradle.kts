@@ -22,6 +22,7 @@ include(":core:storage")
 include(":core:input")
 include(":core:trust")
 include(":core:saves")
+include(":core:archives")
 
 if (!providers.gradleProperty("skipAndroid").isPresent) {
     include(":runtime-ipc")

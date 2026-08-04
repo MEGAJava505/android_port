@@ -2,11 +2,13 @@ package io.github.megajava505.androidport
 
 import android.content.Context
 import androidx.documentfile.provider.DocumentFile
+import io.github.megajava505.androidport.archives.ArchivePayloadExtractor
+import io.github.megajava505.androidport.archives.GameArchiveContainer
 import io.github.megajava505.androidport.storage.BoundedPayloadWriter
 import io.github.megajava505.androidport.storage.ManagedPayloadInstaller
 import io.github.megajava505.androidport.storage.PayloadCopyReport
 import io.github.megajava505.androidport.storage.PreparedPayload
-import io.github.megajava505.androidport.storage.ZipPayloadExtractor
+import java.io.File
 import java.io.IOException
 import java.nio.file.Path
 import java.util.ArrayDeque
@@ -19,7 +21,10 @@ class ManagedGameStore(private val context: Context) {
         return installer.prepare(game.id, versionId) { destination ->
             when (game.sourceKind) {
                 ImportSourceKind.DOCUMENT_TREE -> copyTree(game, destination)
-                ImportSourceKind.ZIP_ARCHIVE -> copyZip(game, destination)
+                ImportSourceKind.ZIP_ARCHIVE,
+                ImportSourceKind.SEVEN_Z_ARCHIVE,
+                ImportSourceKind.TAR_ARCHIVE,
+                -> copyArchive(game, destination)
             }
         }
     }
@@ -60,10 +65,40 @@ class ManagedGameStore(private val context: Context) {
         return writer.report()
     }
 
-    private fun copyZip(game: ImportedGame, destination: Path): PayloadCopyReport {
-        val input = context.contentResolver.openInputStream(game.sourceUri)
-            ?: throw IOException("the source ZIP is no longer available")
-        return input.use { ZipPayloadExtractor.extract(it, destination) }
+    private fun copyArchive(game: ImportedGame, destination: Path): PayloadCopyReport {
+        val tempDirectory = File(context.cacheDir, "prepare-archive").apply { mkdirs() }
+        val tempFile = File.createTempFile("prepare-", ".archive", tempDirectory)
+        try {
+            context.contentResolver.openInputStream(game.sourceUri).use { source ->
+                if (source == null) throw IOException("the source archive is no longer available")
+                tempFile.outputStream().buffered().use { output ->
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var copied = 0L
+                    while (true) {
+                        val read = source.read(buffer)
+                        if (read < 0) break
+                        copied += read
+                        if (copied > MAX_ARCHIVE_BYTES) throw IOException("archive exceeds the preparation limit")
+                        output.write(buffer, 0, read)
+                    }
+                }
+            }
+            return GameArchiveContainer.open(
+                archivePath = tempFile.toPath(),
+                temporaryDirectory = tempDirectory.toPath(),
+                fileNameHint = game.title + sourceSuffix(game.sourceKind),
+                maxArchiveBytes = MAX_ARCHIVE_BYTES,
+            ).use { archive -> ArchivePayloadExtractor.extract(archive, destination) }
+        } finally {
+            tempFile.delete()
+        }
+    }
+
+    private fun sourceSuffix(sourceKind: ImportSourceKind): String = when (sourceKind) {
+        ImportSourceKind.DOCUMENT_TREE -> ""
+        ImportSourceKind.ZIP_ARCHIVE -> ".zip"
+        ImportSourceKind.SEVEN_Z_ARCHIVE -> ".7z"
+        ImportSourceKind.TAR_ARCHIVE -> ".tar"
     }
 
     private fun versionId(game: ImportedGame): String =
@@ -73,5 +108,6 @@ class ManagedGameStore(private val context: Context) {
     private companion object {
         const val PAYLOAD_DIRECTORY = "game-payloads"
         const val STRUCTURE_FINGERPRINT = "structure.v1"
+        const val MAX_ARCHIVE_BYTES = 4L * 1024 * 1024 * 1024
     }
 }

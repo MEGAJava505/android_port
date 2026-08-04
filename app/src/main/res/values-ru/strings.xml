@@ -4,7 +4,7 @@
     <string name="screen_title">Библиотека игр</string>
     <string name="screen_subtitle">Импортируйте свою ПК-игру. Сканирование никогда не запускает игровой код.</string>
     <string name="choose_folder">Выбрать папку</string>
-    <string name="choose_zip">Выбрать ZIP</string>
+    <string name="choose_archive">Выбрать архив</string>
     <string name="empty_library">Импортированных игр пока нет</string>
     <string name="scanning">Сканирование %1$s…</string>
     <string name="scan_failed">Не удалось проверить %1$s: %2$s</string>

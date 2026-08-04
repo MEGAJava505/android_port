@@ -26,6 +26,7 @@ Runtime code must not write directly to the launcher's database. Future native a
 
 - `app`: Android UI, Storage Access Framework integration and library workflow.
 - `core:detection`: platform-independent indexing rules, detector pipeline and compatibility data models.
+- `core:archives`: bounded ZIP/7z/TAR readers and managed payload extraction.
 - `core:adapter`: exact/subset fingerprint recipe matching and transactional reversible overlays.
 - `core:input`: validated runtime-neutral touch, keyboard, mouse and gamepad profiles.
 - `core:trust`: canonical signed payloads, pinned P-256 keys, revocation and artifact verification.
