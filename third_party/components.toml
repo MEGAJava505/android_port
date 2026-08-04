@@ -1,0 +1,14 @@
+schema_version = 1
+
+# Add a [[component]] entry before importing third-party source or binaries.
+# Required fields:
+# name, version, source, license, modifications, build_scripts, notices
+
+[[component]]
+name = "Jetpack Compose"
+version = "BOM 2026.06.00"
+source = "https://developer.android.com/jetpack/compose"
+license = "Apache-2.0"
+modifications = "none"
+build_scripts = "Gradle dependencies only"
+notices = "Provided by AndroidX artifacts"

@@ -1,0 +1,50 @@
+# Android Port
+
+Android Port is an open development project for importing user-owned PC indie games, detecting their engine, and selecting the lightest compatible Android runtime. A declarative compatibility adapter can fix known game-specific issues; Wine/Box64 remains the fallback for Windows-dependent builds.
+
+The project does **not** distribute games, bypass DRM, scrape storefronts, or include proprietary runtime files. Users supply their own local game files.
+
+## Current milestone
+
+The repository currently contains the first vertical slice:
+
+- a Kotlin/Jetpack Compose Android shell;
+- folder and ZIP selection through Android Storage Access Framework;
+- bounded, non-executing file indexing;
+- engine detection for Ren'Py, RPG Maker, HTML5, LÖVE, Godot, Unity, GameMaker, Unreal and generic Windows PE layouts;
+- data models for ordered runtime candidates and game-specific compatibility recipes;
+- JVM unit tests using synthetic game structures only.
+
+Runtime execution, managed extraction, persistent library storage, input overlays, save management and Wine integration are planned next. See [deep-research-report.md](deep-research-report.md) for the full research and implementation plan.
+
+## Build
+
+Requirements:
+
+- JDK 17 or newer;
+- Android SDK Platform 36 and Build Tools 36.0.0;
+- an ARM64 Android 10+ device or emulator for the app.
+
+```bash
+./gradlew :core:detection:test
+./gradlew :app:assembleDebug
+```
+
+When the Android SDK is not installed, the pure detector tests can be run without configuring the Android module:
+
+```bash
+./gradlew -PskipAndroid :core:detection:test
+```
+
+On Windows use `gradlew.bat` instead of `./gradlew`.
+
+## Repository safety rules
+
+- Never commit game archives, extracted assets, saves, credentials or storefront cookies.
+- Test detectors with synthetic directory structures and minimal generated archives.
+- Compatibility recipes must be declarative, versioned, hash-bound and reversible.
+- A recipe may describe changes to a user's working copy, but may not redistribute copyrighted game content.
+
+## Licensing status
+
+The project-wide source license is intentionally not chosen yet. Until a license file is added, normal copyright restrictions apply. Every integrated runtime must be tracked in [third_party/components.toml](third_party/components.toml) before its code or binaries enter the repository.

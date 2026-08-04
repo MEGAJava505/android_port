@@ -1,0 +1,207 @@
+package io.github.megajava505.androidport
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.megajava505.androidport.detection.EngineKind
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
+
+class MainActivity : ComponentActivity() {
+    private val library = mutableStateListOf<ImportedGame>()
+    private val scanExecutor: ExecutorService = Executors.newSingleThreadExecutor()
+    private lateinit var indexer: AndroidGameIndexer
+    private var status by mutableStateOf<String?>(null)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        indexer = AndroidGameIndexer(applicationContext)
+        setContent {
+            AndroidPortTheme {
+                LibraryScreen(
+                    games = library,
+                    status = status,
+                    onFolder = { import(it, archive = false) },
+                    onArchive = { import(it, archive = true) },
+                )
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        scanExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun import(uri: Uri, archive: Boolean) {
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: SecurityException) {
+            // Some providers grant access for the current session but do not support persistence.
+        }
+
+        val displayName = indexer.displayName(uri)
+        status = getString(R.string.scanning, displayName)
+        scanExecutor.execute {
+            runCatching {
+                if (archive) indexer.indexZip(uri) else indexer.indexTree(uri)
+            }.onSuccess { game ->
+                runOnUiThread {
+                    library.removeAll { it.sourceUri == game.sourceUri }
+                    library += game
+                    status = null
+                }
+            }.onFailure { error ->
+                runOnUiThread {
+                    status = getString(R.string.scan_failed, displayName, error.message ?: error.javaClass.simpleName)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LibraryScreen(
+    games: List<ImportedGame>,
+    status: String?,
+    onFolder: (Uri) -> Unit,
+    onArchive: (Uri) -> Unit,
+) {
+    val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        uri?.let(onFolder)
+    }
+    val archivePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(onArchive)
+    }
+
+    Surface(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            item {
+                Text(
+                    text = stringResource(R.string.screen_title),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = stringResource(R.string.screen_subtitle),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(18.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Button(onClick = { folderPicker.launch(null) }) {
+                        Text(stringResource(R.string.choose_folder))
+                    }
+                    Button(onClick = { archivePicker.launch(arrayOf("application/zip", "application/octet-stream")) }) {
+                        Text(stringResource(R.string.choose_zip))
+                    }
+                }
+            }
+
+            status?.let { message ->
+                item {
+                    Text(message, color = MaterialTheme.colorScheme.primary)
+                }
+            }
+
+            if (games.isEmpty()) {
+                item {
+                    EmptyLibraryCard()
+                }
+            } else {
+                items(games, key = ImportedGame::id) { game ->
+                    GameCard(game)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EmptyLibraryCard() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Text(
+            text = stringResource(R.string.empty_library),
+            modifier = Modifier.padding(22.dp),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun GameCard(game: ImportedGame) {
+    val detection = game.detection.primary
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+            Text(game.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(R.string.detected_engine, detection.engine.displayName()))
+            Text(stringResource(R.string.confidence, detection.confidence))
+            detection.runtimeCandidates.firstOrNull()?.let { candidate ->
+                Text(stringResource(R.string.runtime, candidate.runtimeId))
+            }
+            Text(stringResource(R.string.files_indexed, game.indexedFiles))
+            if (game.detection.indexWarnings.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.scan_warnings, game.detection.indexWarnings.size),
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AndroidPortTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(),
+        content = content,
+    )
+}
+
+private fun EngineKind.displayName(): String = name
+    .lowercase()
+    .split('_')
+    .joinToString(" ") { word -> word.replaceFirstChar(Char::uppercaseChar) }

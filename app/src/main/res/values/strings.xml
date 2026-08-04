@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Android Port</string>
+    <string name="screen_title">Game library</string>
+    <string name="screen_subtitle">Import a user-owned PC game. Scanning never executes game code.</string>
+    <string name="choose_folder">Choose folder</string>
+    <string name="choose_zip">Choose ZIP</string>
+    <string name="empty_library">No imported games yet</string>
+    <string name="scanning">Scanning %1$s…</string>
+    <string name="scan_failed">Could not scan %1$s: %2$s</string>
+    <string name="detected_engine">Detected: %1$s</string>
+    <string name="confidence">Confidence: %1$d%%</string>
+    <string name="runtime">First runtime: %1$s</string>
+    <string name="files_indexed">Indexed files: %1$d</string>
+    <string name="scan_warnings">Warnings: %1$d</string>
+</resources>

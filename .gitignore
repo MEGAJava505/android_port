@@ -1,0 +1,40 @@
+# Gradle
+.gradle/
+build/
+**/build/
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+local.properties
+
+# Android build artifacts
+*.apk
+*.aab
+*.apks
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Signing and secrets
+*.jks
+*.keystore
+keystore.properties
+secrets.properties
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Imported games and local compatibility samples must never be committed
+games/
+local-games/
+test-corpus/private/
+*.rpa
+*.rvdata
+*.rvdata2
+*.rxdata
+*.pck
+*.xp3
+*.love
