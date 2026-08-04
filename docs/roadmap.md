@@ -16,7 +16,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 - [x] Reject traversal and bound path depth, file count and declared archive size.
 - [x] Persist imported game metadata and URI access locally.
 - [x] Detect the initial engine families with synthetic tests.
-- [ ] Copy a selected game into managed storage with transactional cleanup.
+- [x] Copy a selected game into fingerprint-versioned managed storage with transactional cleanup.
 - [ ] Add 7z and tar import with the same safety limits.
 - [x] Parse PE headers without executing the file.
 - [x] Build versioned content fingerprints.
@@ -31,7 +31,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 
 ## 3. Specialized runtimes
 
-- [ ] Isolated HTML5 / RPG Maker MV/MZ runner.
+- [ ] Isolated HTML5 / RPG Maker MV/MZ runner (offline launch path implemented; device, save and input validation pending).
 - [ ] LÖVE and EasyRPG modules as modularity proofs.
 - [ ] Versioned Ren'Py runtime channels.
 - [ ] MKXP runtime for RPG Maker XP/VX/VX Ace.

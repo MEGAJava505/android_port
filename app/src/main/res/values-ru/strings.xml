@@ -13,4 +13,14 @@
     <string name="runtime">Первый runtime: %1$s</string>
     <string name="files_indexed">Проиндексировано файлов: %1$d</string>
     <string name="scan_warnings">Предупреждений: %1$d</string>
+    <string name="preparing">Подготовка безопасной локальной копии %1$s…</string>
+    <string name="prepare_failed">Не удалось подготовить %1$s: %2$s</string>
+    <string name="prepare_locally">Подготовить локальную копию</string>
+    <string name="prepared_locally">Локальная копия готова</string>
+    <string name="run_web_runtime">Запустить в изолированном Web runtime</string>
+    <string name="web_runtime_invalid_launch">Web runtime получил некорректный запрос запуска.</string>
+    <string name="web_runtime_payload_missing">Подготовленная копия игры не найдена. Подготовьте её заново.</string>
+    <string name="web_runtime_entry_missing">В подготовленной копии не найдена точка запуска игры.</string>
+    <string name="web_runtime_profile_unsupported">Этот Android WebView не умеет изолировать профили игр. Обновите System WebView или выберите другой runtime.</string>
+    <string name="web_runtime_renderer_failed">Процесс WebView остановился. Игровой код не был допущен в процесс лаунчера.</string>
 </resources>

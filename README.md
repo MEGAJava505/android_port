@@ -12,19 +12,22 @@ The repository currently contains the first vertical slice:
 - folder and ZIP selection through Android Storage Access Framework;
 - bounded, non-executing file indexing;
 - an atomically persisted local library containing metadata and URI references, never game data;
+- transactional, fingerprint-versioned working copies in app-managed storage;
 - engine detection for Ren'Py, RPG Maker, HTML5, LÖVE, Godot, Unity, GameMaker, Unreal and generic Windows PE layouts;
 - passive PE metadata parsing and versioned fingerprints from structure plus selected file hashes;
 - validated runtime manifest and compatibility recipe schemas v1;
+- an initial offline, per-game-profile WebView runner for HTML5 and RPG Maker MV/MZ;
 - JVM unit tests using synthetic game structures only.
 
-Runtime execution, managed extraction, input overlays, save management and Wine integration are planned next. See [deep-research-report.md](deep-research-report.md) for the full research and implementation plan.
+Device validation of the Web runner, input overlays, save management and Wine integration are planned next. See [deep-research-report.md](deep-research-report.md) for the full research and implementation plan.
 
 ## Build
 
 Requirements:
 
 - JDK 17 or newer;
-- Android SDK Platform 36 and Build Tools 36.0.0;
+- Gradle Wrapper 9.5.0 (downloaded and checksum-verified automatically);
+- Android SDK Platform 37 and Build Tools 36.0.0;
 - an ARM64 Android 10+ device or emulator for the app.
 
 ```bash

@@ -7,6 +7,7 @@ import androidx.documentfile.provider.DocumentFile
 import io.github.megajava505.androidport.detection.ArchiveLimits
 import io.github.megajava505.androidport.detection.DetectorPipeline
 import io.github.megajava505.androidport.detection.DetectionResult
+import io.github.megajava505.androidport.detection.DetectionEvidence
 import io.github.megajava505.androidport.detection.FingerprintComputer
 import io.github.megajava505.androidport.detection.GameContentReader
 import io.github.megajava505.androidport.detection.GameFile
@@ -16,6 +17,9 @@ import io.github.megajava505.androidport.detection.IndexWarning
 import io.github.megajava505.androidport.detection.PathResult
 import io.github.megajava505.androidport.detection.PeAnalyzer
 import io.github.megajava505.androidport.detection.SafeRelativePath
+import io.github.megajava505.androidport.detection.RuntimeCandidate
+import io.github.megajava505.androidport.detection.WebRuntimeDecision
+import io.github.megajava505.androidport.detection.WebRuntimeProbe
 import io.github.megajava505.androidport.detection.ZipGameIndexer
 import java.io.File
 import java.io.IOException
@@ -29,10 +33,16 @@ data class ImportedGame(
     val id: String,
     val title: String,
     val sourceUri: Uri,
+    val sourceKind: ImportSourceKind,
     val indexedFiles: Int,
     val detection: DetectionResult,
     val fingerprint: GameFingerprint,
 )
+
+enum class ImportSourceKind {
+    DOCUMENT_TREE,
+    ZIP_ARCHIVE,
+}
 
 class AndroidGameIndexer(
     private val context: Context,
@@ -45,7 +55,7 @@ class AndroidGameIndexer(
         val reader = GameContentReader { relativePath ->
             scan.fileUris[relativePath.lowercase(Locale.ROOT)]?.let(context.contentResolver::openInputStream)
         }
-        return imported(uri, root.name ?: displayName(uri), scan.index, reader)
+        return imported(uri, root.name ?: displayName(uri), ImportSourceKind.DOCUMENT_TREE, scan.index, reader)
     }
 
     fun indexZip(uri: Uri): ImportedGame {
@@ -76,7 +86,7 @@ class AndroidGameIndexer(
                 val reader = GameContentReader { relativePath ->
                     entries[relativePath.lowercase(Locale.ROOT)]?.let(archive::getInputStream)
                 }
-                imported(uri, title.removeSuffix(".zip"), index, reader)
+                imported(uri, title.removeSuffix(".zip"), ImportSourceKind.ZIP_ARCHIVE, index, reader)
             }
         } finally {
             tempFile.delete()
@@ -96,10 +106,36 @@ class AndroidGameIndexer(
     private fun imported(
         uri: Uri,
         title: String,
+        sourceKind: ImportSourceKind,
         index: GameFileIndex,
         reader: GameContentReader,
     ): ImportedGame {
-        val detection = detector.detect(index)
+        val detected = detector.detect(index)
+        val webAssessment = WebRuntimeProbe.assess(
+            index = index,
+            engine = detected.primary.engine,
+            entryPoint = detected.primary.entryPoint,
+            reader = reader,
+        )
+        val detection = if (webAssessment.decision == WebRuntimeDecision.WINDOWS_FALLBACK) {
+            val existingWine = detected.primary.runtimeCandidates.firstOrNull {
+                it.runtimeId.startsWith("wine", ignoreCase = true)
+            }
+            val wine = (existingWine ?: RuntimeCandidate("wine-safe", 100, "Windows fallback required"))
+                .copy(score = 100, reason = "Desktop Node/NW.js dependency detected; use a recipe or Windows fallback")
+            detected.copy(
+                primary = detected.primary.copy(
+                    evidence = detected.primary.evidence + webAssessment.issues.map { issue ->
+                        DetectionEvidence(issue.path, issue.detail)
+                    },
+                    runtimeCandidates = listOf(wine) + detected.primary.runtimeCandidates.filterNot {
+                        it.runtimeId == wine.runtimeId
+                    },
+                ),
+            )
+        } else {
+            detected
+        }
         val fingerprintReport = FingerprintComputer.compute(
             index = index,
             entryPoint = detection.primary.entryPoint,
@@ -110,6 +146,7 @@ class AndroidGameIndexer(
             id = UUID.randomUUID().toString(),
             title = title,
             sourceUri = uri,
+            sourceKind = sourceKind,
             indexedFiles = index.files.size,
             detection = detection.copy(indexWarnings = detection.indexWarnings + fingerprintReport.warnings),
             fingerprint = fingerprintReport.fingerprint,

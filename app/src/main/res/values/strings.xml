@@ -13,4 +13,14 @@
     <string name="runtime">First runtime: %1$s</string>
     <string name="files_indexed">Indexed files: %1$d</string>
     <string name="scan_warnings">Warnings: %1$d</string>
+    <string name="preparing">Preparing a safe local copy of %1$s…</string>
+    <string name="prepare_failed">Could not prepare %1$s: %2$s</string>
+    <string name="prepare_locally">Prepare local copy</string>
+    <string name="prepared_locally">Local copy ready</string>
+    <string name="run_web_runtime">Run in isolated Web runtime</string>
+    <string name="web_runtime_invalid_launch">The Web runtime received an invalid launch request.</string>
+    <string name="web_runtime_payload_missing">The prepared game copy is missing. Prepare it again.</string>
+    <string name="web_runtime_entry_missing">The game entry point is missing from the prepared copy.</string>
+    <string name="web_runtime_profile_unsupported">This Android WebView cannot isolate game profiles. Use a newer System WebView or another runtime.</string>
+    <string name="web_runtime_renderer_failed">The WebView renderer stopped. No game code was allowed into the launcher process.</string>
 </resources>

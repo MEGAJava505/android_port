@@ -57,6 +57,7 @@ class GameLibraryStore(context: Context) {
             .put("id", game.id)
             .put("title", game.title)
             .put("sourceUri", game.sourceUri.toString())
+            .put("sourceKind", game.sourceKind.name)
             .put("indexedFiles", game.indexedFiles)
             .put("engine", primary.engine.name)
             .put("confidence", primary.confidence)
@@ -110,10 +111,19 @@ class GameLibraryStore(context: Context) {
         val fingerprintValues = buildMap {
             fingerprintValuesJson.keys().forEach { key -> put(key, fingerprintValuesJson.getString(key)) }
         }
+        val sourceUri = Uri.parse(json.getString("sourceUri"))
         ImportedGame(
             id = json.getString("id"),
             title = json.getString("title"),
-            sourceUri = Uri.parse(json.getString("sourceUri")),
+            sourceUri = sourceUri,
+            sourceKind = enumValueOrDefault(
+                json.optString("sourceKind"),
+                if (sourceUri.toString().endsWith(".zip", ignoreCase = true)) {
+                    ImportSourceKind.ZIP_ARCHIVE
+                } else {
+                    ImportSourceKind.DOCUMENT_TREE
+                },
+            ),
             indexedFiles = json.optInt("indexedFiles"),
             detection = DetectionResult(
                 primary,

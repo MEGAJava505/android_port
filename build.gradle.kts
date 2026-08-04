@@ -1,6 +1,2 @@
-plugins {
-    // Load the shared Kotlin plugin once; keep the Android plugin in :app so
-    // -PskipAndroid never resolves the Android toolchain.
-    alias(libs.plugins.kotlin.jvm) apply false
-    alias(libs.plugins.kotlin.compose) apply false
-}
+// Plugins are declared in each module so AGP's built-in Kotlin classpath stays
+// isolated from the standalone Kotlin/JVM modules.

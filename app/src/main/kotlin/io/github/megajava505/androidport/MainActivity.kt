@@ -42,23 +42,30 @@ import java.util.concurrent.Executors
 
 class MainActivity : ComponentActivity() {
     private val library = mutableStateListOf<ImportedGame>()
+    private val preparedGameIds = mutableStateListOf<String>()
     private val scanExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private lateinit var indexer: AndroidGameIndexer
     private lateinit var store: GameLibraryStore
+    private lateinit var managedGameStore: ManagedGameStore
     private var status by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         indexer = AndroidGameIndexer(applicationContext)
         store = GameLibraryStore(applicationContext)
+        managedGameStore = ManagedGameStore(applicationContext)
         library += store.load()
+        preparedGameIds += library.filter { managedGameStore.find(it) != null }.map(ImportedGame::id)
         setContent {
             AndroidPortTheme {
                 LibraryScreen(
                     games = library,
+                    preparedGameIds = preparedGameIds,
                     status = status,
                     onFolder = { import(it, archive = false) },
                     onArchive = { import(it, archive = true) },
+                    onPrepare = ::prepare,
+                    onLaunch = { game -> WebRuntimeActivity.intent(this, game)?.let(::startActivity) },
                 )
             }
         }
@@ -83,6 +90,9 @@ class MainActivity : ComponentActivity() {
                 if (archive) indexer.indexZip(uri) else indexer.indexTree(uri)
             }.onSuccess { game ->
                 runOnUiThread {
+                    library.filter { it.sourceUri == game.sourceUri }
+                        .map(ImportedGame::id)
+                        .forEach(preparedGameIds::remove)
                     library.removeAll { it.sourceUri == game.sourceUri }
                     library += game
                     store.save(library)
@@ -95,14 +105,40 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    private fun prepare(game: ImportedGame) {
+        status = getString(R.string.preparing, game.title)
+        scanExecutor.execute {
+            runCatching { managedGameStore.prepare(game) }
+                .onSuccess {
+                    runOnUiThread {
+                        preparedGameIds.remove(game.id)
+                        preparedGameIds += game.id
+                        status = null
+                    }
+                }
+                .onFailure { error ->
+                    runOnUiThread {
+                        status = getString(
+                            R.string.prepare_failed,
+                            game.title,
+                            error.message ?: error.javaClass.simpleName,
+                        )
+                    }
+                }
+        }
+    }
 }
 
 @Composable
 private fun LibraryScreen(
     games: List<ImportedGame>,
+    preparedGameIds: List<String>,
     status: String?,
     onFolder: (Uri) -> Unit,
     onArchive: (Uri) -> Unit,
+    onPrepare: (ImportedGame) -> Unit,
+    onLaunch: (ImportedGame) -> Unit,
 ) {
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         uri?.let(onFolder)
@@ -150,7 +186,12 @@ private fun LibraryScreen(
                 }
             } else {
                 items(games, key = ImportedGame::id) { game ->
-                    GameCard(game)
+                    GameCard(
+                        game = game,
+                        prepared = game.id in preparedGameIds,
+                        onPrepare = { onPrepare(game) },
+                        onLaunch = { onLaunch(game) },
+                    )
                 }
             }
         }
@@ -173,7 +214,12 @@ private fun EmptyLibraryCard() {
 }
 
 @Composable
-private fun GameCard(game: ImportedGame) {
+private fun GameCard(
+    game: ImportedGame,
+    prepared: Boolean,
+    onPrepare: () -> Unit,
+    onLaunch: () -> Unit,
+) {
     val detection = game.detection.primary
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -194,6 +240,28 @@ private fun GameCard(game: ImportedGame) {
                     color = MaterialTheme.colorScheme.error,
                 )
             }
+            Spacer(Modifier.height(12.dp))
+            if (prepared) {
+                Text(
+                    text = stringResource(R.string.prepared_locally),
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (
+                    detection.engine in WEB_ENGINES &&
+                    detection.entryPoint != null &&
+                    detection.runtimeCandidates.firstOrNull()?.runtimeId?.startsWith("web") == true
+                ) {
+                    Spacer(Modifier.height(8.dp))
+                    Button(onClick = onLaunch) {
+                        Text(stringResource(R.string.run_web_runtime))
+                    }
+                }
+            } else {
+                Button(onClick = onPrepare) {
+                    Text(stringResource(R.string.prepare_locally))
+                }
+            }
         }
     }
 }
@@ -210,3 +278,9 @@ private fun EngineKind.displayName(): String = name
     .lowercase()
     .split('_')
     .joinToString(" ") { word -> word.replaceFirstChar { it.uppercaseChar() } }
+
+private val WEB_ENGINES = setOf(
+    EngineKind.HTML5,
+    EngineKind.RPG_MAKER_MV,
+    EngineKind.RPG_MAKER_MZ,
+)

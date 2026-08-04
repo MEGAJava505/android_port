@@ -12,3 +12,12 @@ license = "Apache-2.0"
 modifications = "none"
 build_scripts = "Gradle dependencies only"
 notices = "Provided by AndroidX artifacts"
+
+[[component]]
+name = "AndroidX WebKit"
+version = "1.16.0"
+source = "https://developer.android.com/jetpack/androidx/releases/webkit"
+license = "Apache-2.0"
+modifications = "none"
+build_scripts = "Gradle dependency only"
+notices = "Provides compatibility APIs and WebViewAssetLoader"
