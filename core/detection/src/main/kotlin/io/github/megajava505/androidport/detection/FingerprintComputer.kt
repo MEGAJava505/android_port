@@ -108,6 +108,17 @@ object FingerprintComputer {
         return digest.digest().toHex()
     }
 
+    /** Returns a stable payload version that changes when any fingerprint value changes. */
+    fun contentVersionId(fingerprint: GameFingerprint): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        digest.updateString(fingerprint.algorithm)
+        fingerprint.values.toSortedMap().forEach { (key, value) ->
+            digest.updateString(key)
+            digest.updateString(value)
+        }
+        return digest.digest().toHex()
+    }
+
     private fun hashBounded(input: InputStream, maxBytes: Long): HashResult? {
         val digest = MessageDigest.getInstance("SHA-256")
         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -124,6 +135,12 @@ object FingerprintComputer {
 
     private fun MessageDigest.updateInt(value: Int) {
         update(ByteBuffer.allocate(Int.SIZE_BYTES).order(ByteOrder.BIG_ENDIAN).putInt(value).array())
+    }
+
+    private fun MessageDigest.updateString(value: String) {
+        val bytes = value.toByteArray(Charsets.UTF_8)
+        updateInt(bytes.size)
+        update(bytes)
     }
 
     private fun MessageDigest.updateLong(value: Long) {

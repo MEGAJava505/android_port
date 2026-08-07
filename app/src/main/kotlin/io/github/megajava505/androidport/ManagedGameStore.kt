@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.documentfile.provider.DocumentFile
 import io.github.megajava505.androidport.archives.ArchivePayloadExtractor
 import io.github.megajava505.androidport.archives.GameArchiveContainer
+import io.github.megajava505.androidport.detection.FingerprintComputer
 import io.github.megajava505.androidport.storage.BoundedPayloadWriter
 import io.github.megajava505.androidport.storage.ManagedPayloadInstaller
 import io.github.megajava505.androidport.storage.PayloadCopyReport
@@ -107,12 +108,12 @@ class ManagedGameStore(private val context: Context) {
     }
 
     private fun versionId(game: ImportedGame): String =
-        game.fingerprint.values[STRUCTURE_FINGERPRINT]
-            ?: throw IOException("the game must be rescanned before it can be prepared")
+        game.fingerprint.values.takeIf { it.isNotEmpty() }?.let {
+            FingerprintComputer.contentVersionId(game.fingerprint)
+        } ?: throw IOException("the game must be rescanned before it can be prepared")
 
     private companion object {
         const val PAYLOAD_DIRECTORY = "game-payloads"
-        const val STRUCTURE_FINGERPRINT = "structure.v1"
         const val MAX_ARCHIVE_BYTES = 4L * 1024 * 1024 * 1024
     }
 }

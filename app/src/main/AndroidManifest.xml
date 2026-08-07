@@ -27,6 +27,15 @@
             android:configChanges="keyboardHidden|orientation|screenSize"
             android:exported="false"
             android:process=":web_runtime" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/love_file_paths" />
+        </provider>
     </application>
 
 </manifest>

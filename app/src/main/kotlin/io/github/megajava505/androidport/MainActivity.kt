@@ -64,6 +64,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var indexer: AndroidGameIndexer
     private lateinit var store: GameLibraryStore
     private lateinit var managedGameStore: ManagedGameStore
+    private lateinit var loveGamePackager: LoveGamePackager
     private var status by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -71,6 +72,7 @@ class MainActivity : ComponentActivity() {
         indexer = AndroidGameIndexer(applicationContext)
         store = GameLibraryStore(applicationContext)
         managedGameStore = ManagedGameStore(applicationContext)
+        loveGamePackager = LoveGamePackager(applicationContext)
         library += store.load()
         preparedGameIds += library.filter { managedGameStore.find(it) != null }.map(ImportedGame::id)
         setContent {
@@ -156,17 +158,52 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun launchExternalLove(game: ImportedGame) {
-        val intent = LoveExternalRuntime.intent(this, game)
-        if (intent == null) {
+        if (!LoveExternalRuntime.isInstalled(this)) {
             status = getString(R.string.love_runtime_missing)
             return
         }
-        try {
-            startActivity(Intent.createChooser(intent, getString(R.string.choose_love_runtime)))
-        } catch (_: ActivityNotFoundException) {
-            status = getString(R.string.love_runtime_missing)
+        status = getString(R.string.preparing_love, game.title)
+        scanExecutor.execute {
+            runCatching {
+                val directUri = LoveExternalRuntime.directUri(game)
+                var newlyPrepared = false
+                val payload = if (directUri == null) {
+                    managedGameStore.find(game) ?: run {
+                        newlyPrepared = true
+                        managedGameStore.prepare(game).directory
+                    }
+                } else {
+                    null
+                }
+                val sourceUri = loveGamePackager.ensureUri(game, payload)
+                val intent = LoveExternalRuntime.intent(this, game, sourceUri)
+                    ?: throw ActivityNotFoundException("the installed LÖVE runtime cannot receive this game")
+                LoveLaunch(intent, newlyPrepared)
+            }.onSuccess { launch ->
+                runOnUiThread {
+                    if (launch.newlyPrepared && game.id !in preparedGameIds) {
+                        preparedGameIds += game.id
+                    }
+                    status = null
+                    try {
+                        startActivity(Intent.createChooser(launch.intent, getString(R.string.choose_love_runtime)))
+                    } catch (_: ActivityNotFoundException) {
+                        status = getString(R.string.love_runtime_missing)
+                    }
+                }
+            }.onFailure { error ->
+                runOnUiThread {
+                    status = getString(
+                        R.string.love_package_failed,
+                        game.title,
+                        error.message ?: error.javaClass.simpleName,
+                    )
+                }
+            }
         }
     }
+
+    private data class LoveLaunch(val intent: Intent, val newlyPrepared: Boolean)
 }
 
 @Composable
@@ -335,7 +372,7 @@ private fun GameCard(
                     Text(stringResource(R.string.prepare_locally))
                 }
             }
-            if (LoveExternalRuntime.intent(localContext, game) != null) {
+            if (LoveExternalRuntime.isInstalled(localContext) && detection.engine == EngineKind.LOVE) {
                 Spacer(Modifier.height(8.dp))
                 OutlinedButton(onClick = onLoveLaunch) {
                     Text(stringResource(R.string.run_external_love))

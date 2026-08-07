@@ -23,6 +23,7 @@ import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import io.github.megajava505.androidport.detection.EngineKind
+import io.github.megajava505.androidport.detection.FingerprintComputer
 import io.github.megajava505.androidport.detection.PathResult
 import io.github.megajava505.androidport.detection.SafeRelativePath
 import io.github.megajava505.androidport.input.DefaultInputProfiles
@@ -280,7 +281,7 @@ class WebRuntimeActivity : ComponentActivity() {
         private val UTF8_MIME_TYPES = setOf("application/javascript", "application/json", "image/svg+xml")
 
         fun intent(context: Context, game: ImportedGame): Intent? {
-            val versionId = game.fingerprint.values["structure.v1"] ?: return null
+            val versionId = FingerprintComputer.contentVersionId(game.fingerprint)
             val entryPoint = game.detection.primary.entryPoint ?: return null
             val launchIntent = Intent(context, WebRuntimeActivity::class.java)
                 .putExtra(EXTRA_GAME_ID, game.id)
