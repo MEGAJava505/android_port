@@ -5,6 +5,7 @@
     <string name="screen_subtitle">Import a user-owned PC game. Scanning never executes game code.</string>
     <string name="choose_folder">Choose folder</string>
     <string name="choose_archive">Choose archive</string>
+    <string name="choose_file">Choose file</string>
     <string name="empty_library">No imported games yet</string>
     <string name="scanning">Scanning %1$s…</string>
     <string name="scan_failed">Could not scan %1$s: %2$s</string>

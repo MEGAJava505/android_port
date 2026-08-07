@@ -10,7 +10,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -40,6 +39,12 @@ import io.github.megajava505.androidport.detection.EngineKind
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
+private enum class ImportMode {
+    FOLDER,
+    ARCHIVE,
+    FILE,
+}
+
 class MainActivity : ComponentActivity() {
     private val library = mutableStateListOf<ImportedGame>()
     private val preparedGameIds = mutableStateListOf<String>()
@@ -62,8 +67,9 @@ class MainActivity : ComponentActivity() {
                     games = library,
                     preparedGameIds = preparedGameIds,
                     status = status,
-                    onFolder = { import(it, archive = false) },
-                    onArchive = { import(it, archive = true) },
+                    onFolder = { import(it, ImportMode.FOLDER) },
+                    onArchive = { import(it, ImportMode.ARCHIVE) },
+                    onFile = { import(it, ImportMode.FILE) },
                     onPrepare = ::prepare,
                     onLaunch = { game -> WebRuntimeActivity.intent(this, game)?.let(::startActivity) },
                 )
@@ -76,7 +82,7 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private fun import(uri: Uri, archive: Boolean) {
+    private fun import(uri: Uri, mode: ImportMode) {
         try {
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         } catch (_: SecurityException) {
@@ -87,7 +93,11 @@ class MainActivity : ComponentActivity() {
         status = getString(R.string.scanning, displayName)
         scanExecutor.execute {
             runCatching {
-                if (archive) indexer.indexArchive(uri) else indexer.indexTree(uri)
+                when (mode) {
+                    ImportMode.FOLDER -> indexer.indexTree(uri)
+                    ImportMode.ARCHIVE -> indexer.indexArchive(uri)
+                    ImportMode.FILE -> indexer.indexFile(uri)
+                }
             }.onSuccess { game ->
                 runOnUiThread {
                     library.filter { it.sourceUri == game.sourceUri }
@@ -137,6 +147,7 @@ private fun LibraryScreen(
     status: String?,
     onFolder: (Uri) -> Unit,
     onArchive: (Uri) -> Unit,
+    onFile: (Uri) -> Unit,
     onPrepare: (ImportedGame) -> Unit,
     onLaunch: (ImportedGame) -> Unit,
 ) {
@@ -145,6 +156,9 @@ private fun LibraryScreen(
     }
     val archivePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(onArchive)
+    }
+    val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(onFile)
     }
 
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -164,11 +178,16 @@ private fun LibraryScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = { folderPicker.launch(null) }) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { folderPicker.launch(null) },
+                    ) {
                         Text(stringResource(R.string.choose_folder))
                     }
-                    Button(onClick = {
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
                         archivePicker.launch(
                             arrayOf(
                                 "application/zip",
@@ -182,6 +201,12 @@ private fun LibraryScreen(
                         )
                     }) {
                         Text(stringResource(R.string.choose_archive))
+                    }
+                    Button(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = { filePicker.launch(arrayOf("*/*")) },
+                    ) {
+                        Text(stringResource(R.string.choose_file))
                     }
                 }
             }

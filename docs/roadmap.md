@@ -12,6 +12,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 ## 1. Import, library and passive detection
 
 - [x] Select a folder through Storage Access Framework.
+- [x] Select and index a standalone game file through Storage Access Framework.
 - [x] Select and index ZIP central-directory metadata without extracting game code.
 - [x] Reject traversal and bound path depth, file count and declared archive size.
 - [x] Persist imported game metadata and URI access locally.

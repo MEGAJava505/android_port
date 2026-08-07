@@ -25,6 +25,7 @@ class ManagedGameStore(private val context: Context) {
                 ImportSourceKind.SEVEN_Z_ARCHIVE,
                 ImportSourceKind.TAR_ARCHIVE,
                 -> copyArchive(game, destination)
+                ImportSourceKind.SINGLE_FILE -> copySingleFile(game, destination)
             }
         }
     }
@@ -86,7 +87,7 @@ class ManagedGameStore(private val context: Context) {
             return GameArchiveContainer.open(
                 archivePath = tempFile.toPath(),
                 temporaryDirectory = tempDirectory.toPath(),
-                fileNameHint = game.title + sourceSuffix(game.sourceKind),
+                fileNameHint = game.sourceName,
                 maxArchiveBytes = MAX_ARCHIVE_BYTES,
             ).use { archive -> ArchivePayloadExtractor.extract(archive, destination) }
         } finally {
@@ -94,11 +95,15 @@ class ManagedGameStore(private val context: Context) {
         }
     }
 
-    private fun sourceSuffix(sourceKind: ImportSourceKind): String = when (sourceKind) {
-        ImportSourceKind.DOCUMENT_TREE -> ""
-        ImportSourceKind.ZIP_ARCHIVE -> ".zip"
-        ImportSourceKind.SEVEN_Z_ARCHIVE -> ".7z"
-        ImportSourceKind.TAR_ARCHIVE -> ".tar"
+    private fun copySingleFile(game: ImportedGame, destination: Path): PayloadCopyReport {
+        val writer = BoundedPayloadWriter(destination)
+        val document = DocumentFile.fromSingleUri(context, game.sourceUri)
+        val declaredSize = document?.length()?.takeIf { it >= 0 }
+        writer.addFile(game.sourceName, declaredSize) {
+            context.contentResolver.openInputStream(game.sourceUri)
+                ?: throw IOException("the source file is no longer available")
+        }
+        return writer.report()
     }
 
     private fun versionId(game: ImportedGame): String =

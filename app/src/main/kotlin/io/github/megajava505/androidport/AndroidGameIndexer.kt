@@ -31,6 +31,7 @@ import java.util.UUID
 data class ImportedGame(
     val id: String,
     val title: String,
+    val sourceName: String,
     val sourceUri: Uri,
     val sourceKind: ImportSourceKind,
     val indexedFiles: Int,
@@ -43,6 +44,7 @@ enum class ImportSourceKind {
     ZIP_ARCHIVE,
     SEVEN_Z_ARCHIVE,
     TAR_ARCHIVE,
+    SINGLE_FILE,
 }
 
 class AndroidGameIndexer(
@@ -56,7 +58,41 @@ class AndroidGameIndexer(
         val reader = GameContentReader { relativePath ->
             scan.fileUris[relativePath.lowercase(Locale.ROOT)]?.let(context.contentResolver::openInputStream)
         }
-        return imported(uri, root.name ?: displayName(uri), ImportSourceKind.DOCUMENT_TREE, scan.index, reader)
+        val name = root.name ?: displayName(uri)
+        return imported(uri, name, name, ImportSourceKind.DOCUMENT_TREE, scan.index, reader)
+    }
+
+    fun indexFile(uri: Uri): ImportedGame {
+        val name = displayName(uri)
+        val normalized = when (val result = SafeRelativePath.normalize(name)) {
+            is PathResult.Valid -> result.path
+            is PathResult.Invalid -> throw IOException("unsafe document name: ${result.reason}")
+        }
+        val document = DocumentFile.fromSingleUri(context, uri)
+        val size = document?.length()?.takeIf { it >= 0 }
+        val peMetadata = if (normalized.endsWith(".exe", ignoreCase = true)) {
+            runCatching {
+                context.contentResolver.openInputStream(uri)?.use(PeAnalyzer::analyze)
+            }.getOrNull()
+        } else {
+            null
+        }
+        val index = GameFileIndex.fromFiles(listOf(GameFile(normalized, size, peMetadata)))
+        val reader = GameContentReader { relativePath ->
+            if (relativePath.equals(normalized, ignoreCase = true)) {
+                context.contentResolver.openInputStream(uri)
+            } else {
+                null
+            }
+        }
+        return imported(
+            uri = uri,
+            title = normalized.substringBeforeLast('.', normalized),
+            sourceName = normalized,
+            sourceKind = ImportSourceKind.SINGLE_FILE,
+            index = index,
+            reader = reader,
+        )
     }
 
     fun indexArchive(uri: Uri): ImportedGame {
@@ -97,6 +133,7 @@ class AndroidGameIndexer(
                 imported(
                     uri,
                     GameArchiveContainer.titleWithoutArchiveSuffix(title),
+                    title,
                     sourceKind,
                     index,
                     reader,
@@ -120,6 +157,7 @@ class AndroidGameIndexer(
     private fun imported(
         uri: Uri,
         title: String,
+        sourceName: String,
         sourceKind: ImportSourceKind,
         index: GameFileIndex,
         reader: GameContentReader,
@@ -159,6 +197,7 @@ class AndroidGameIndexer(
         return ImportedGame(
             id = UUID.randomUUID().toString(),
             title = title,
+            sourceName = sourceName,
             sourceUri = uri,
             sourceKind = sourceKind,
             indexedFiles = index.files.size,

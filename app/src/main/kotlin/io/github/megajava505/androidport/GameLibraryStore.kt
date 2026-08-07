@@ -56,6 +56,7 @@ class GameLibraryStore(context: Context) {
         return JSONObject()
             .put("id", game.id)
             .put("title", game.title)
+            .put("sourceName", game.sourceName)
             .put("sourceUri", game.sourceUri.toString())
             .put("sourceKind", game.sourceKind.name)
             .put("indexedFiles", game.indexedFiles)
@@ -115,6 +116,7 @@ class GameLibraryStore(context: Context) {
         ImportedGame(
             id = json.getString("id"),
             title = json.getString("title"),
+            sourceName = json.optString("sourceName").ifBlank { json.getString("title") },
             sourceUri = sourceUri,
             sourceKind = enumValueOrDefault(
                 json.optString("sourceKind"),
