@@ -64,6 +64,38 @@ class RuntimeRoutePlannerTest {
     }
 
     @Test
+    fun `uses a pinned older runtime version for non destructive rollback`() {
+        val plan = RuntimeRoutePlanner.plan(
+            engine = EngineKind.HTML5,
+            candidates = listOf(RuntimeCandidate("web-rpgm", 100, "preferred")),
+            installedRuntimes = listOf(
+                installed("web-rpgm", EngineKind.HTML5, version = "1.2.0"),
+                installed("web-rpgm", EngineKind.HTML5, version = "1.10.0"),
+            ),
+            device = device,
+            preferredRuntimeVersions = mapOf("web-rpgm" to "1.2.0"),
+        )
+
+        assertEquals("1.2.0", plan.selected?.runtime?.manifest?.runtimeVersion)
+    }
+
+    @Test
+    fun `stale version pin falls back to the newest compatible version`() {
+        val plan = RuntimeRoutePlanner.plan(
+            engine = EngineKind.HTML5,
+            candidates = listOf(RuntimeCandidate("web-rpgm", 100, "preferred")),
+            installedRuntimes = listOf(
+                installed("web-rpgm", EngineKind.HTML5, version = "1.2.0"),
+                installed("web-rpgm", EngineKind.HTML5, version = "1.10.0"),
+            ),
+            device = device,
+            preferredRuntimeVersions = mapOf("web-rpgm" to "0.9.0"),
+        )
+
+        assertEquals("1.10.0", plan.selected?.runtime?.manifest?.runtimeVersion)
+    }
+
+    @Test
     fun `does not route to an unverified or malformed runtime`() {
         val unverified = installed("web-rpgm", EngineKind.HTML5, verified = false)
         val malformed = installed("wine-box64", EngineKind.HTML5).copy(

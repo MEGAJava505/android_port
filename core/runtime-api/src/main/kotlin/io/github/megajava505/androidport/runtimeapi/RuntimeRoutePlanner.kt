@@ -52,6 +52,7 @@ object RuntimeRoutePlanner {
         installedRuntimes: List<InstalledRuntime>,
         device: RuntimeDeviceProfile,
         preferredRuntimeId: String? = null,
+        preferredRuntimeVersions: Map<String, String> = emptyMap(),
     ): RuntimeRoutePlan {
         if (candidates.isEmpty()) {
             return RuntimeRoutePlan(
@@ -75,8 +76,16 @@ object RuntimeRoutePlanner {
 
         ordered.forEach { indexed ->
             val candidate = indexed.value
+            val preferredVersion = preferredRuntimeVersions[candidate.runtimeId]
             val runtimes = manifests[candidate.runtimeId]
-                ?.sortedWith { left, right -> compareVersions(right.manifest.runtimeVersion, left.manifest.runtimeVersion) }
+                ?.sortedWith { left, right ->
+                    val leftPreferred = left.manifest.runtimeVersion == preferredVersion
+                    val rightPreferred = right.manifest.runtimeVersion == preferredVersion
+                    when {
+                        leftPreferred != rightPreferred -> if (leftPreferred) -1 else 1
+                        else -> compareVersions(right.manifest.runtimeVersion, left.manifest.runtimeVersion)
+                    }
+                }
                 .orEmpty()
             if (runtimes.isEmpty()) {
                 rejections += rejection(candidate, RuntimeRouteRejectionCode.MISSING_RUNTIME, "runtime is not installed")

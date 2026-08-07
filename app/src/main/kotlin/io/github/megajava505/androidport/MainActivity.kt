@@ -81,6 +81,7 @@ class MainActivity : ComponentActivity() {
     private val installedRuntimes = mutableStateListOf<InstalledRuntimeArtifact>()
     private val runtimeRoutes = mutableStateMapOf<String, RuntimeRoutePlan>()
     private val preferredRuntimeIds = mutableStateMapOf<String, String>()
+    private val runtimeVersionPins = mutableStateMapOf<String, String>()
     private var installedCatalog by mutableStateOf<RuntimeCatalog?>(null)
     private val scanExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private lateinit var indexer: AndroidGameIndexer
@@ -90,6 +91,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var runtimePackageManager: RuntimePackageManager
     private lateinit var runtimeCatalogManager: RuntimeCatalogManager
     private lateinit var runtimeProfileStore: RuntimeProfileStore
+    private lateinit var runtimeVersionStore: RuntimeVersionStore
     private var status by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -101,8 +103,10 @@ class MainActivity : ComponentActivity() {
         runtimePackageManager = RuntimePackageManager(applicationContext)
         runtimeCatalogManager = RuntimeCatalogManager(applicationContext)
         runtimeProfileStore = RuntimeProfileStore(applicationContext)
+        runtimeVersionStore = RuntimeVersionStore(applicationContext)
         library += store.load()
         preferredRuntimeIds.putAll(runtimeProfileStore.load())
+        runtimeVersionPins.putAll(runtimeVersionStore.load())
         preparedGameIds += library.filter { managedGameStore.find(it) != null }.map(ImportedGame::id)
         refreshRuntimeRoutes()
         refreshWebSessions()
@@ -114,6 +118,7 @@ class MainActivity : ComponentActivity() {
                     preparedGameIds = preparedGameIds,
                     installedRuntimes = installedRuntimes,
                     installedCatalog = installedCatalog,
+                    runtimeVersionPins = runtimeVersionPins,
                     trustedReleaseKeysConfigured = runtimePackageManager.hasTrustedReleaseKeys,
                     runtimeRoutes = runtimeRoutes,
                     preferredRuntimeIds = preferredRuntimeIds,
@@ -128,6 +133,7 @@ class MainActivity : ComponentActivity() {
                     onRuntimePackage = ::installRuntimePackage,
                     onRuntimeCatalog = ::installRuntimeCatalog,
                     onInstallCatalogRuntime = ::installCatalogRuntime,
+                    onRuntimeVersion = ::setRuntimeVersion,
                     onPreferredRuntime = ::setPreferredRuntime,
                     onExportWebSave = ::exportWebSave,
                     onImportWebSave = ::importWebSave,
@@ -231,6 +237,14 @@ class MainActivity : ComponentActivity() {
     private fun replaceInstalledRuntimes(verified: List<InstalledRuntimeArtifact>) {
         installedRuntimes.clear()
         installedRuntimes += verified
+        val available = verified.groupBy { it.manifest.runtimeId }
+            .mapValues { (_, runtimes) -> runtimes.map { it.manifest.runtimeVersion }.toSet() }
+        runtimeVersionPins.toMap().forEach { (runtimeId, version) ->
+            if (version !in available[runtimeId].orEmpty()) {
+                runCatching { runtimeVersionStore.set(runtimeId, null) }
+                    .onSuccess { runtimeVersionPins.remove(runtimeId) }
+            }
+        }
         refreshRuntimeRoutes()
     }
 
@@ -255,8 +269,24 @@ class MainActivity : ComponentActivity() {
                 installedRuntimes = installed,
                 device = device,
                 preferredRuntimeId = preferredRuntimeIds[game.id],
+                preferredRuntimeVersions = runtimeVersionPins,
             )
         }
+    }
+
+    private fun setRuntimeVersion(runtimeId: String, version: String?) {
+        runCatching { runtimeVersionStore.set(runtimeId, version) }
+            .onSuccess {
+                if (version == null) runtimeVersionPins.remove(runtimeId)
+                else runtimeVersionPins[runtimeId] = version
+                refreshRuntimeRoutes()
+            }
+            .onFailure { error ->
+                status = getString(
+                    R.string.runtime_version_save_failed,
+                    error.message ?: error.javaClass.simpleName,
+                )
+            }
     }
 
     private fun setPreferredRuntime(game: ImportedGame, runtimeId: String?) {
@@ -503,6 +533,7 @@ private fun LibraryScreen(
     preparedGameIds: List<String>,
     installedRuntimes: List<InstalledRuntimeArtifact>,
     installedCatalog: RuntimeCatalog?,
+    runtimeVersionPins: Map<String, String>,
     trustedReleaseKeysConfigured: Boolean,
     runtimeRoutes: Map<String, RuntimeRoutePlan>,
     preferredRuntimeIds: Map<String, String>,
@@ -517,6 +548,7 @@ private fun LibraryScreen(
     onRuntimePackage: (Uri) -> Unit,
     onRuntimeCatalog: (Uri) -> Unit,
     onInstallCatalogRuntime: (RuntimeCatalogEntry) -> Unit,
+    onRuntimeVersion: (String, String?) -> Unit,
     onPreferredRuntime: (ImportedGame, String?) -> Unit,
     onExportWebSave: (ImportedGame, Uri) -> Unit,
     onImportWebSave: (ImportedGame, Uri) -> Unit,
@@ -613,6 +645,7 @@ private fun LibraryScreen(
                 RuntimePackagesPanel(
                     installedRuntimes = installedRuntimes,
                     installedCatalog = installedCatalog,
+                    runtimeVersionPins = runtimeVersionPins,
                     trustedReleaseKeysConfigured = trustedReleaseKeysConfigured,
                     onInstall = {
                         runtimePackagePicker.launch(
@@ -625,6 +658,7 @@ private fun LibraryScreen(
                         )
                     },
                     onInstallCatalogRuntime = onInstallCatalogRuntime,
+                    onRuntimeVersion = onRuntimeVersion,
                 )
             }
 
@@ -674,10 +708,12 @@ private fun LibraryScreen(
 private fun RuntimePackagesPanel(
     installedRuntimes: List<InstalledRuntimeArtifact>,
     installedCatalog: RuntimeCatalog?,
+    runtimeVersionPins: Map<String, String>,
     trustedReleaseKeysConfigured: Boolean,
     onInstall: () -> Unit,
     onCatalog: () -> Unit,
     onInstallCatalogRuntime: (RuntimeCatalogEntry) -> Unit,
+    onRuntimeVersion: (String, String?) -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -720,21 +756,71 @@ private fun RuntimePackagesPanel(
             if (installedRuntimes.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
                 Text(stringResource(R.string.installed_runtimes))
-                installedRuntimes.forEach { runtime ->
-                    Text(
-                        stringResource(
-                            R.string.installed_runtime,
-                            runtime.manifest.displayName,
-                            runtime.manifest.runtimeVersion,
-                        ),
-                        color = MaterialTheme.colorScheme.primary,
-                    )
+                installedRuntimes.groupBy { it.manifest.runtimeId }.toSortedMap().forEach { (runtimeId, runtimes) ->
+                    runtimes.forEach { runtime ->
+                        Text(
+                            stringResource(
+                                R.string.installed_runtime,
+                                runtime.manifest.displayName,
+                                runtime.manifest.runtimeVersion,
+                            ),
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                    if (runtimes.size > 1) {
+                        RuntimeVersionControl(
+                            runtimeId = runtimeId,
+                            versions = runtimes.map { it.manifest.runtimeVersion }.distinct(),
+                            pinnedVersion = runtimeVersionPins[runtimeId],
+                            onSelect = { version -> onRuntimeVersion(runtimeId, version) },
+                        )
+                    }
                 }
             } else {
                 Spacer(Modifier.height(10.dp))
                 Text(
                     stringResource(R.string.no_verified_runtimes),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun RuntimeVersionControl(
+    runtimeId: String,
+    versions: List<String>,
+    pinnedVersion: String?,
+    onSelect: (String?) -> Unit,
+) {
+    var expanded by remember(runtimeId) { mutableStateOf(false) }
+    Spacer(Modifier.height(6.dp))
+    Box {
+        OutlinedButton(onClick = { expanded = true }) {
+            Text(
+                stringResource(
+                    R.string.runtime_version_selection,
+                    pinnedVersion ?: stringResource(R.string.runtime_version_latest),
+                ),
+                maxLines = 2,
+            )
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.runtime_version_latest)) },
+                onClick = {
+                    expanded = false
+                    onSelect(null)
+                },
+            )
+            versions.forEach { version ->
+                DropdownMenuItem(
+                    text = { Text("$runtimeId $version", maxLines = 2) },
+                    onClick = {
+                        expanded = false
+                        onSelect(version)
+                    },
                 )
             }
         }

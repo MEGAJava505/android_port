@@ -47,6 +47,9 @@
     <string name="downloading_catalog_runtime">Downloading and verifying %1$s %2$s&#8230;</string>
     <string name="runtime_catalog_entry_unavailable">The selected catalog entry is no longer trusted or current</string>
     <string name="runtime_catalog_download_failed">Could not download runtime package: %1$s</string>
+    <string name="runtime_version_selection">Active version: %1$s</string>
+    <string name="runtime_version_latest">Latest compatible</string>
+    <string name="runtime_version_save_failed">Could not save runtime version selection: %1$s</string>
     <string name="installed_runtimes">Verified installed runtimes</string>
     <string name="installed_runtime">%1$s %2$s</string>
     <string name="no_verified_runtimes">No verified runtimes installed</string>
