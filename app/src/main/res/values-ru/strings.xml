@@ -45,4 +45,7 @@
     <string name="runtime_package_failed">&#x41D;&#x435; &#x443;&#x434;&#x430;&#x43B;&#x43E;&#x441;&#x44C; &#x43F;&#x440;&#x43E;&#x447;&#x438;&#x442;&#x430;&#x442;&#x44C; &#x43F;&#x430;&#x43A;&#x435;&#x442; runtime: %1$s</string>
     <string name="runtime_route_selected">&#x412;&#x44b;&#x431;&#x440;&#x430;&#x43d; &#x43c;&#x430;&#x440;&#x448;&#x440;&#x443;&#x442;: %1$s %2$s</string>
     <string name="runtime_route_rejected">&#x41c;&#x430;&#x440;&#x448;&#x440;&#x443;&#x442; %1$s &#x43e;&#x442;&#x43a;&#x43b;&#x43e;&#x43d;&#x451;&#x43d;: %2$s</string>
+    <string name="runtime_preference">&#x41f;&#x440;&#x435;&#x434;&#x43f;&#x43e;&#x447;&#x442;&#x435;&#x43d;&#x438;&#x435; runtime: %1$s</string>
+    <string name="runtime_preference_auto">&#x410;&#x432;&#x442;&#x43e;</string>
+    <string name="runtime_profile_save_failed">&#x41d;&#x435; &#x443;&#x434;&#x430;&#x43b;&#x43e;&#x441;&#x44c; &#x441;&#x043e;&#x0445;&#x0440;&#x0430;&#x043d;&#x0438;&#x0442;&#x044c; &#x043f;&#x0440;&#x0435;&#x0434;&#x043f;&#x043e;&#x447;&#x442;&#x0435;&#x43d;&#x0438;&#x0435; runtime: %1$s</string>
 </resources>

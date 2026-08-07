@@ -13,6 +13,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -25,6 +26,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -36,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -73,12 +77,14 @@ class MainActivity : ComponentActivity() {
     private val lastWebSessions = mutableStateMapOf<String, WebRuntimeSessionSummary>()
     private val installedRuntimes = mutableStateListOf<InstalledRuntimeArtifact>()
     private val runtimeRoutes = mutableStateMapOf<String, RuntimeRoutePlan>()
+    private val preferredRuntimeIds = mutableStateMapOf<String, String>()
     private val scanExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private lateinit var indexer: AndroidGameIndexer
     private lateinit var store: GameLibraryStore
     private lateinit var managedGameStore: ManagedGameStore
     private lateinit var loveGamePackager: LoveGamePackager
     private lateinit var runtimePackageManager: RuntimePackageManager
+    private lateinit var runtimeProfileStore: RuntimeProfileStore
     private var status by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,7 +94,9 @@ class MainActivity : ComponentActivity() {
         managedGameStore = ManagedGameStore(applicationContext)
         loveGamePackager = LoveGamePackager(applicationContext)
         runtimePackageManager = RuntimePackageManager(applicationContext)
+        runtimeProfileStore = RuntimeProfileStore(applicationContext)
         library += store.load()
+        preferredRuntimeIds.putAll(runtimeProfileStore.load())
         preparedGameIds += library.filter { managedGameStore.find(it) != null }.map(ImportedGame::id)
         refreshRuntimeRoutes()
         refreshWebSessions()
@@ -100,6 +108,7 @@ class MainActivity : ComponentActivity() {
                     installedRuntimes = installedRuntimes,
                     trustedReleaseKeysConfigured = runtimePackageManager.hasTrustedReleaseKeys,
                     runtimeRoutes = runtimeRoutes,
+                    preferredRuntimeIds = preferredRuntimeIds,
                     lastWebSessions = lastWebSessions,
                     status = status,
                     onFolder = { import(it, ImportMode.FOLDER) },
@@ -109,6 +118,7 @@ class MainActivity : ComponentActivity() {
                     onRescan = { game -> import(game.sourceUri, game.sourceKind.importMode()) },
                     onLoveLaunch = ::launchExternalLove,
                     onRuntimePackage = ::installRuntimePackage,
+                    onPreferredRuntime = ::setPreferredRuntime,
                     onLaunch = { game -> WebRuntimeActivity.intent(this, game)?.let(::startActivity) },
                 )
             }
@@ -146,6 +156,12 @@ class MainActivity : ComponentActivity() {
                     library.removeAll { it.sourceUri == updatedGame.sourceUri }
                     library += updatedGame
                     store.save(library)
+                    preferredRuntimeIds[updatedGame.id]?.let { preferred ->
+                        if (updatedGame.detection.primary.runtimeCandidates.none { it.runtimeId == preferred }) {
+                            runtimeProfileStore.setPreferredRuntime(updatedGame.id, null)
+                            preferredRuntimeIds.remove(updatedGame.id)
+                        }
+                    }
                     refreshRuntimeRoutes()
                     status = null
                 }
@@ -216,8 +232,24 @@ class MainActivity : ComponentActivity() {
                 candidates = game.detection.primary.runtimeCandidates,
                 installedRuntimes = installed,
                 device = device,
+                preferredRuntimeId = preferredRuntimeIds[game.id],
             )
         }
+    }
+
+    private fun setPreferredRuntime(game: ImportedGame, runtimeId: String?) {
+        runCatching { runtimeProfileStore.setPreferredRuntime(game.id, runtimeId) }
+            .onSuccess {
+                if (runtimeId == null) preferredRuntimeIds.remove(game.id)
+                else preferredRuntimeIds[game.id] = runtimeId
+                refreshRuntimeRoutes()
+            }
+            .onFailure { error ->
+                status = getString(
+                    R.string.runtime_profile_save_failed,
+                    error.message ?: error.javaClass.simpleName,
+                )
+            }
     }
 
     private fun installRuntimePackage(uri: Uri) {
@@ -320,6 +352,7 @@ private fun LibraryScreen(
     installedRuntimes: List<InstalledRuntimeArtifact>,
     trustedReleaseKeysConfigured: Boolean,
     runtimeRoutes: Map<String, RuntimeRoutePlan>,
+    preferredRuntimeIds: Map<String, String>,
     lastWebSessions: Map<String, WebRuntimeSessionSummary>,
     status: String?,
     onFolder: (Uri) -> Unit,
@@ -329,6 +362,7 @@ private fun LibraryScreen(
     onRescan: (ImportedGame) -> Unit,
     onLoveLaunch: (ImportedGame) -> Unit,
     onRuntimePackage: (Uri) -> Unit,
+    onPreferredRuntime: (ImportedGame, String?) -> Unit,
     onLaunch: (ImportedGame) -> Unit,
 ) {
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -420,10 +454,12 @@ private fun LibraryScreen(
                         game = game,
                         prepared = game.id in preparedGameIds,
                         runtimeRoute = runtimeRoutes[game.id],
+                        preferredRuntimeId = preferredRuntimeIds[game.id],
                         lastWebSession = lastWebSessions[game.id],
                         onPrepare = { onPrepare(game) },
                         onRescan = { onRescan(game) },
                         onLoveLaunch = { onLoveLaunch(game) },
+                        onPreferredRuntime = { runtimeId -> onPreferredRuntime(game, runtimeId) },
                         onLaunch = { onLaunch(game) },
                     )
                 }
@@ -508,10 +544,12 @@ private fun GameCard(
     game: ImportedGame,
     prepared: Boolean,
     runtimeRoute: RuntimeRoutePlan?,
+    preferredRuntimeId: String?,
     lastWebSession: WebRuntimeSessionSummary?,
     onPrepare: () -> Unit,
     onRescan: () -> Unit,
     onLoveLaunch: () -> Unit,
+    onPreferredRuntime: (String?) -> Unit,
     onLaunch: () -> Unit,
 ) {
     val detection = game.detection.primary
@@ -545,6 +583,13 @@ private fun GameCard(
                         rejection.code.name,
                     ),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (detection.runtimeCandidates.size > 1) {
+                RuntimePreferenceControl(
+                    candidates = detection.runtimeCandidates.map { it.runtimeId },
+                    preferredRuntimeId = preferredRuntimeId,
+                    onSelect = onPreferredRuntime,
                 )
             }
             Text(stringResource(R.string.files_indexed, game.indexedFiles))
@@ -610,6 +655,47 @@ private fun AndroidPortTheme(content: @Composable () -> Unit) {
         colorScheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme(),
         content = content,
     )
+}
+
+@Composable
+private fun RuntimePreferenceControl(
+    candidates: List<String>,
+    preferredRuntimeId: String?,
+    onSelect: (String?) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Spacer(Modifier.height(8.dp))
+    Box {
+        OutlinedButton(onClick = { expanded = true }) {
+            Text(
+                stringResource(
+                    R.string.runtime_preference,
+                    preferredRuntimeId ?: stringResource(R.string.runtime_preference_auto),
+                ),
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+        ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.runtime_preference_auto)) },
+                onClick = {
+                    expanded = false
+                    onSelect(null)
+                },
+            )
+            candidates.distinct().forEach { runtimeId ->
+                DropdownMenuItem(
+                    text = { Text(runtimeId) },
+                    onClick = {
+                        expanded = false
+                        onSelect(runtimeId)
+                    },
+                )
+            }
+        }
+    }
 }
 
 private fun EngineKind.displayName(): String = name

@@ -51,6 +51,7 @@ object RuntimeRoutePlanner {
         candidates: List<RuntimeCandidate>,
         installedRuntimes: List<InstalledRuntime>,
         device: RuntimeDeviceProfile,
+        preferredRuntimeId: String? = null,
     ): RuntimeRoutePlan {
         if (candidates.isEmpty()) {
             return RuntimeRoutePlan(
@@ -64,7 +65,13 @@ object RuntimeRoutePlanner {
         val manifests = installedRuntimes.groupBy { it.manifest.runtimeId }
         val rejections = mutableListOf<RuntimeRouteRejection>()
         val ordered = candidates.withIndex()
-            .sortedWith(compareByDescending<IndexedValue<RuntimeCandidate>> { it.value.score }.thenBy { it.index })
+            .sortedWith(
+                compareByDescending<IndexedValue<RuntimeCandidate>> {
+                    it.value.runtimeId == preferredRuntimeId
+                }
+                    .thenByDescending { it.value.score }
+                    .thenBy { it.index },
+            )
 
         ordered.forEach { indexed ->
             val candidate = indexed.value

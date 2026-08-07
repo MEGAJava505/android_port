@@ -14,6 +14,9 @@
     <string name="runtime">First runtime: %1$s</string>
     <string name="runtime_route_selected">Selected route: %1$s %2$s</string>
     <string name="runtime_route_rejected">Route %1$s rejected: %2$s</string>
+    <string name="runtime_preference">Runtime preference: %1$s</string>
+    <string name="runtime_preference_auto">Auto</string>
+    <string name="runtime_profile_save_failed">Could not save runtime preference: %1$s</string>
     <string name="files_indexed">Indexed files: %1$d</string>
     <string name="scan_warnings">Warnings: %1$d</string>
     <string name="last_web_session">Last Web run: %1$s, diagnostics: %2$d</string>

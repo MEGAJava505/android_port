@@ -108,6 +108,25 @@ class RuntimeRoutePlannerTest {
         assertEquals(RuntimeRouteRejectionCode.ABI_UNSUPPORTED, plan.rejections.single().code)
     }
 
+    @Test
+    fun prefersTheProfileRuntimeBeforeAHigherScoredCandidate() {
+        val plan = RuntimeRoutePlanner.plan(
+            engine = EngineKind.HTML5,
+            candidates = listOf(
+                RuntimeCandidate("web-rpgm", 100, "automatic"),
+                RuntimeCandidate("wine-box64", 20, "fallback"),
+            ),
+            installedRuntimes = listOf(
+                installed("web-rpgm", EngineKind.HTML5),
+                installed("wine-box64", EngineKind.HTML5),
+            ),
+            device = device,
+            preferredRuntimeId = "wine-box64",
+        )
+
+        assertEquals("wine-box64", plan.selected?.runtime?.manifest?.runtimeId)
+    }
+
     private fun installed(
         id: String,
         engine: EngineKind,
