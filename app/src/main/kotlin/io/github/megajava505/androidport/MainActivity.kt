@@ -22,6 +22,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -43,6 +44,15 @@ private enum class ImportMode {
     FOLDER,
     ARCHIVE,
     FILE,
+}
+
+private fun ImportSourceKind.importMode(): ImportMode = when (this) {
+    ImportSourceKind.DOCUMENT_TREE -> ImportMode.FOLDER
+    ImportSourceKind.ZIP_ARCHIVE,
+    ImportSourceKind.SEVEN_Z_ARCHIVE,
+    ImportSourceKind.TAR_ARCHIVE,
+    -> ImportMode.ARCHIVE
+    ImportSourceKind.SINGLE_FILE -> ImportMode.FILE
 }
 
 class MainActivity : ComponentActivity() {
@@ -71,6 +81,7 @@ class MainActivity : ComponentActivity() {
                     onArchive = { import(it, ImportMode.ARCHIVE) },
                     onFile = { import(it, ImportMode.FILE) },
                     onPrepare = ::prepare,
+                    onRescan = { game -> import(game.sourceUri, game.sourceKind.importMode()) },
                     onLaunch = { game -> WebRuntimeActivity.intent(this, game)?.let(::startActivity) },
                 )
             }
@@ -100,11 +111,13 @@ class MainActivity : ComponentActivity() {
                 }
             }.onSuccess { game ->
                 runOnUiThread {
-                    library.filter { it.sourceUri == game.sourceUri }
+                    val existing = library.firstOrNull { it.sourceUri == game.sourceUri }
+                    val updatedGame = existing?.let { game.copy(id = it.id) } ?: game
+                    library.filter { it.sourceUri == updatedGame.sourceUri }
                         .map(ImportedGame::id)
                         .forEach(preparedGameIds::remove)
-                    library.removeAll { it.sourceUri == game.sourceUri }
-                    library += game
+                    library.removeAll { it.sourceUri == updatedGame.sourceUri }
+                    library += updatedGame
                     store.save(library)
                     status = null
                 }
@@ -149,6 +162,7 @@ private fun LibraryScreen(
     onArchive: (Uri) -> Unit,
     onFile: (Uri) -> Unit,
     onPrepare: (ImportedGame) -> Unit,
+    onRescan: (ImportedGame) -> Unit,
     onLaunch: (ImportedGame) -> Unit,
 ) {
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -227,6 +241,7 @@ private fun LibraryScreen(
                         game = game,
                         prepared = game.id in preparedGameIds,
                         onPrepare = { onPrepare(game) },
+                        onRescan = { onRescan(game) },
                         onLaunch = { onLaunch(game) },
                     )
                 }
@@ -255,6 +270,7 @@ private fun GameCard(
     game: ImportedGame,
     prepared: Boolean,
     onPrepare: () -> Unit,
+    onRescan: () -> Unit,
     onLaunch: () -> Unit,
 ) {
     val detection = game.detection.primary
@@ -298,6 +314,10 @@ private fun GameCard(
                 Button(onClick = onPrepare) {
                     Text(stringResource(R.string.prepare_locally))
                 }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onRescan) {
+                Text(stringResource(R.string.rescan_source))
             }
         }
     }
