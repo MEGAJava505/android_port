@@ -49,6 +49,21 @@ class RuntimeRoutePlannerTest {
     }
 
     @Test
+    fun `chooses the newest compatible version of one runtime id`() {
+        val plan = RuntimeRoutePlanner.plan(
+            engine = EngineKind.HTML5,
+            candidates = listOf(RuntimeCandidate("web-rpgm", 100, "preferred")),
+            installedRuntimes = listOf(
+                installed("web-rpgm", EngineKind.HTML5, version = "1.2.0"),
+                installed("web-rpgm", EngineKind.HTML5, version = "1.10.0"),
+            ),
+            device = device,
+        )
+
+        assertEquals("1.10.0", plan.selected?.runtime?.manifest?.runtimeVersion)
+    }
+
+    @Test
     fun `does not route to an unverified or malformed runtime`() {
         val unverified = installed("web-rpgm", EngineKind.HTML5, verified = false)
         val malformed = installed("wine-box64", EngineKind.HTML5).copy(
@@ -86,12 +101,13 @@ class RuntimeRoutePlannerTest {
         minApi: Int = 29,
         abis: Set<RuntimeAbi> = setOf(RuntimeAbi.ARM64_V8A),
         verified: Boolean = true,
+        version: String = "1.0.0",
     ) = InstalledRuntime(
         manifest = RuntimeManifest(
             schemaVersion = RUNTIME_MANIFEST_SCHEMA_VERSION,
             runtimeId = id,
             displayName = id,
-            runtimeVersion = "1.0.0",
+            runtimeVersion = version,
             pluginApiVersion = RUNTIME_PLUGIN_API_VERSION,
             kind = RuntimeKind.SPECIALIZED,
             minAndroidApi = minApi,

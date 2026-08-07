@@ -68,49 +68,17 @@ object RuntimeRoutePlanner {
 
         ordered.forEach { indexed ->
             val candidate = indexed.value
-            val runtime = manifests[candidate.runtimeId]?.firstOrNull()
-            if (runtime == null) {
+            val runtimes = manifests[candidate.runtimeId]
+                ?.sortedWith { left, right -> compareVersions(right.manifest.runtimeVersion, left.manifest.runtimeVersion) }
+                .orEmpty()
+            if (runtimes.isEmpty()) {
                 rejections += rejection(candidate, RuntimeRouteRejectionCode.MISSING_RUNTIME, "runtime is not installed")
                 return@forEach
             }
-            if (!runtime.verified) {
-                rejections += rejection(candidate, RuntimeRouteRejectionCode.UNVERIFIED_RUNTIME, "runtime manifest or artifact is not verified")
-                return@forEach
+            val compatible = runtimes.firstOrNull { runtime ->
+                checkCompatibility(candidate, runtime, engine, device, rejections)
             }
-            val violations = RuntimeManifestValidator.validate(runtime.manifest)
-            if (violations.isNotEmpty()) {
-                rejections += rejection(
-                    candidate,
-                    RuntimeRouteRejectionCode.INVALID_MANIFEST,
-                    "manifest ${violations.first().path} is ${violations.first().code}",
-                )
-                return@forEach
-            }
-            if (engine !in runtime.manifest.supportedEngines) {
-                rejections += rejection(candidate, RuntimeRouteRejectionCode.ENGINE_UNSUPPORTED, "manifest does not support $engine")
-                return@forEach
-            }
-            if (device.androidApi < runtime.manifest.minAndroidApi) {
-                rejections += rejection(
-                    candidate,
-                    RuntimeRouteRejectionCode.ANDROID_API_UNSUPPORTED,
-                    "requires Android API ${runtime.manifest.minAndroidApi}",
-                )
-                return@forEach
-            }
-            if (device.abi !in runtime.manifest.supportedAbis) {
-                rejections += rejection(candidate, RuntimeRouteRejectionCode.ABI_UNSUPPORTED, "ABI ${device.abi.wireValue} is unavailable")
-                return@forEach
-            }
-            if (runtime.manifest.nativePageSizes.isNotEmpty() && device.nativePageSize !in runtime.manifest.nativePageSizes) {
-                rejections += rejection(
-                    candidate,
-                    RuntimeRouteRejectionCode.PAGE_SIZE_UNSUPPORTED,
-                    "native page size ${device.nativePageSize} is unavailable",
-                )
-                return@forEach
-            }
-            return RuntimeRoutePlan(RuntimeRoute(candidate, runtime), rejections)
+            if (compatible != null) return RuntimeRoutePlan(RuntimeRoute(candidate, compatible), rejections)
         }
 
         return RuntimeRoutePlan(selected = null, rejections = rejections)
@@ -121,4 +89,63 @@ object RuntimeRoutePlanner {
         code: RuntimeRouteRejectionCode,
         detail: String,
     ) = RuntimeRouteRejection(candidate.runtimeId, code, detail)
+
+    private fun checkCompatibility(
+        candidate: RuntimeCandidate,
+        runtime: InstalledRuntime,
+        engine: EngineKind,
+        device: RuntimeDeviceProfile,
+        rejections: MutableList<RuntimeRouteRejection>,
+    ): Boolean {
+        val version = runtime.manifest.runtimeVersion
+        fun reject(code: RuntimeRouteRejectionCode, detail: String): Boolean {
+            rejections += rejection(candidate, code, "$detail (version $version)")
+            return false
+        }
+        if (!runtime.verified) return reject(
+            RuntimeRouteRejectionCode.UNVERIFIED_RUNTIME,
+            "runtime manifest or artifact is not verified",
+        )
+        val violations = RuntimeManifestValidator.validate(runtime.manifest)
+        if (violations.isNotEmpty()) return reject(
+            RuntimeRouteRejectionCode.INVALID_MANIFEST,
+            "manifest ${violations.first().path} is ${violations.first().code}",
+        )
+        if (engine !in runtime.manifest.supportedEngines) return reject(
+            RuntimeRouteRejectionCode.ENGINE_UNSUPPORTED,
+            "manifest does not support $engine",
+        )
+        if (device.androidApi < runtime.manifest.minAndroidApi) return reject(
+            RuntimeRouteRejectionCode.ANDROID_API_UNSUPPORTED,
+            "requires Android API ${runtime.manifest.minAndroidApi}",
+        )
+        if (device.abi !in runtime.manifest.supportedAbis) return reject(
+            RuntimeRouteRejectionCode.ABI_UNSUPPORTED,
+            "ABI ${device.abi.wireValue} is unavailable",
+        )
+        if (runtime.manifest.nativePageSizes.isNotEmpty() && device.nativePageSize !in runtime.manifest.nativePageSizes) {
+            return reject(
+                RuntimeRouteRejectionCode.PAGE_SIZE_UNSUPPORTED,
+                "native page size ${device.nativePageSize} is unavailable",
+            )
+        }
+        return true
+    }
+
+    private fun compareVersions(first: String, second: String): Int {
+        val firstCore = first.substringBefore('-').substringBefore('+').split('.')
+        val secondCore = second.substringBefore('-').substringBefore('+').split('.')
+        repeat(3) { index ->
+            val difference = (firstCore.getOrNull(index)?.toIntOrNull() ?: 0)
+                .compareTo(secondCore.getOrNull(index)?.toIntOrNull() ?: 0)
+            if (difference != 0) return difference
+        }
+        val firstPreRelease = first.contains('-')
+        val secondPreRelease = second.contains('-')
+        return when {
+            firstPreRelease == secondPreRelease -> 0
+            firstPreRelease -> -1
+            else -> 1
+        }
+    }
 }
