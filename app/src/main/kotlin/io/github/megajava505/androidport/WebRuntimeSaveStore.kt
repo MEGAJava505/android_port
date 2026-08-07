@@ -2,9 +2,13 @@ package io.github.megajava505.androidport
 
 import android.content.Context
 import android.util.AtomicFile
+import io.github.megajava505.androidport.saves.WebSaveEnvelope
+import io.github.megajava505.androidport.saves.WebSaveEnvelopeCodec
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 
 internal class WebRuntimeSaveStore(context: Context) {
     private val root = File(context.filesDir, DIRECTORY).apply { mkdirs() }
@@ -27,6 +31,20 @@ internal class WebRuntimeSaveStore(context: Context) {
             file.failWrite(output)
             false
         }
+    }
+
+    fun export(gameId: String, buildId: String, output: OutputStream): Boolean {
+        val saved = read(gameId, buildId) ?: return false
+        return runCatching {
+            WebSaveEnvelopeCodec.write(output, WebSaveEnvelope(gameId, buildId, saved))
+            true
+        }.getOrDefault(false)
+    }
+
+    fun import(gameId: String, buildId: String, input: InputStream): Boolean {
+        val envelope = runCatching { WebSaveEnvelopeCodec.read(input) }.getOrNull() ?: return false
+        if (envelope.gameId != gameId || envelope.buildId != buildId) return false
+        return write(gameId, buildId, envelope.storageJson)
     }
 
     private fun fileFor(gameId: String, buildId: String): File {

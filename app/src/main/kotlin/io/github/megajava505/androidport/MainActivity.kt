@@ -47,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.megajava505.androidport.detection.EngineKind
+import io.github.megajava505.androidport.detection.FingerprintComputer
 import io.github.megajava505.androidport.trust.InstalledRuntimeArtifact
 import io.github.megajava505.androidport.runtimeapi.InstalledRuntime
 import io.github.megajava505.androidport.runtimeapi.RuntimeAbi
@@ -119,6 +120,8 @@ class MainActivity : ComponentActivity() {
                     onLoveLaunch = ::launchExternalLove,
                     onRuntimePackage = ::installRuntimePackage,
                     onPreferredRuntime = ::setPreferredRuntime,
+                    onExportWebSave = ::exportWebSave,
+                    onImportWebSave = ::importWebSave,
                     onLaunch = { game -> WebRuntimeActivity.intent(this, game)?.let(::startActivity) },
                 )
             }
@@ -252,6 +255,49 @@ class MainActivity : ComponentActivity() {
             }
     }
 
+    private fun exportWebSave(game: ImportedGame, uri: Uri) {
+        status = getString(R.string.exporting_web_save, game.title)
+        scanExecutor.execute {
+            val buildId = FingerprintComputer.contentVersionId(game.fingerprint)
+            val exported = runCatching {
+                val saveStore = WebRuntimeSaveStore(applicationContext)
+                if (saveStore.read(game.id, buildId) == null) {
+                    false
+                } else {
+                    contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                        saveStore.export(game.id, buildId, output)
+                    } ?: false
+                }
+            }.getOrDefault(false)
+            runOnUiThread {
+                status = if (exported) {
+                    getString(R.string.web_save_exported, game.title)
+                } else {
+                    getString(R.string.web_save_export_failed, game.title)
+                }
+            }
+        }
+    }
+
+    private fun importWebSave(game: ImportedGame, uri: Uri) {
+        status = getString(R.string.importing_web_save, game.title)
+        scanExecutor.execute {
+            val buildId = FingerprintComputer.contentVersionId(game.fingerprint)
+            val imported = runCatching {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    WebRuntimeSaveStore(applicationContext).import(game.id, buildId, input)
+                } ?: false
+            }.getOrDefault(false)
+            runOnUiThread {
+                status = if (imported) {
+                    getString(R.string.web_save_imported, game.title)
+                } else {
+                    getString(R.string.web_save_import_failed, game.title)
+                }
+            }
+        }
+    }
+
     private fun installRuntimePackage(uri: Uri) {
         status = getString(R.string.installing_runtime_package)
         scanExecutor.execute {
@@ -363,6 +409,8 @@ private fun LibraryScreen(
     onLoveLaunch: (ImportedGame) -> Unit,
     onRuntimePackage: (Uri) -> Unit,
     onPreferredRuntime: (ImportedGame, String?) -> Unit,
+    onExportWebSave: (ImportedGame, Uri) -> Unit,
+    onImportWebSave: (ImportedGame, Uri) -> Unit,
     onLaunch: (ImportedGame) -> Unit,
 ) {
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -376,6 +424,20 @@ private fun LibraryScreen(
     }
     val runtimePackagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(onRuntimePackage)
+    }
+    var pendingSaveExport by remember { mutableStateOf<ImportedGame?>(null) }
+    var pendingSaveImport by remember { mutableStateOf<ImportedGame?>(null) }
+    val saveExportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/octet-stream"),
+    ) { uri ->
+        val game = pendingSaveExport
+        pendingSaveExport = null
+        if (game != null && uri != null) onExportWebSave(game, uri)
+    }
+    val saveImportPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        val game = pendingSaveImport
+        pendingSaveImport = null
+        if (game != null && uri != null) onImportWebSave(game, uri)
     }
 
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -460,6 +522,14 @@ private fun LibraryScreen(
                         onRescan = { onRescan(game) },
                         onLoveLaunch = { onLoveLaunch(game) },
                         onPreferredRuntime = { runtimeId -> onPreferredRuntime(game, runtimeId) },
+                        onExportWebSave = {
+                            pendingSaveExport = game
+                            saveExportPicker.launch(game.safeDocumentName() + ".apsave")
+                        },
+                        onImportWebSave = {
+                            pendingSaveImport = game
+                            saveImportPicker.launch(arrayOf("application/octet-stream"))
+                        },
                         onLaunch = { onLaunch(game) },
                     )
                 }
@@ -550,6 +620,8 @@ private fun GameCard(
     onRescan: () -> Unit,
     onLoveLaunch: () -> Unit,
     onPreferredRuntime: (String?) -> Unit,
+    onExportWebSave: () -> Unit,
+    onImportWebSave: () -> Unit,
     onLaunch: () -> Unit,
 ) {
     val detection = game.detection.primary
@@ -614,6 +686,17 @@ private fun GameCard(
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = onLaunch) {
                         Text(stringResource(R.string.run_web_runtime))
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(
+                        onClick = onExportWebSave,
+                    ) {
+                        Text(stringResource(R.string.export_web_save))
+                    }
+                    OutlinedButton(
+                        onClick = onImportWebSave,
+                    ) {
+                        Text(stringResource(R.string.import_web_save))
                     }
                 }
             } else {
@@ -724,3 +807,12 @@ private fun currentRuntimeDeviceProfile(): RuntimeDeviceProfile {
         .getOrDefault(0)
     return RuntimeDeviceProfile(Build.VERSION.SDK_INT, abi, pageSize)
 }
+
+private fun ImportedGame.safeDocumentName(): String = title
+    .map { character ->
+        if (character.isLetterOrDigit() || character in setOf('-', '_', '.')) character else '_'
+    }
+    .joinToString("")
+    .trim('.', '_')
+    .take(80)
+    .ifBlank { "web-save" }

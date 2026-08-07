@@ -48,6 +48,7 @@ dependencies {
     implementation(project(":core:input"))
     implementation(project(":core:storage"))
     implementation(project(":core:runtime-api"))
+    implementation(project(":core:saves"))
     implementation(project(":core:trust"))
     implementation(project(":runtime-ipc"))
 

@@ -33,7 +33,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 
 ## 3. Specialized runtimes
 
-- [ ] Isolated HTML5 / RPG Maker MV/MZ runner (offline launch, RPG Maker input, session diagnostics and bounded Web storage snapshot implemented; device validation and user export/restore UI pending).
+- [ ] Isolated HTML5 / RPG Maker MV/MZ runner (offline launch, RPG Maker input, session diagnostics, bounded Web storage snapshots, and user export/restore UI implemented; device validation pending).
 - [ ] LÖVE and EasyRPG modules as modularity proofs (external LÖVE handoff now packages prepared folders/archives; bounded RPG Maker RTP diagnostics are implemented, while EasyRPG's Android app exposes no external game-file intent and bundled/native integration remains pending).
 - [ ] Versioned Ren'Py runtime channels (bounded metadata probe selects a concrete major-version candidate without bundling Ren'Py; channel packages and launch adapter remain pending).
 - [ ] MKXP runtime for RPG Maker XP/VX/VX Ace (bounded `Game.ini`/RGSS library and RTP diagnostics are implemented; native module remains pending).
@@ -49,7 +49,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 ## 5. Shared player services
 
 - [ ] Touch mouse and configurable keyboard/gamepad overlay (shared profile v1 and initial Web/RPG Maker controls implemented; editor and other runtime adapters pending).
-- [ ] Save discovery, snapshots, export and restore (bounded core snapshot/verify/restore and Web storage snapshot implemented; runtime discovery and SAF UI pending).
+- [ ] Save discovery, snapshots, export and restore (bounded core snapshot/verify/restore and Web storage snapshot plus SAF export/restore UI implemented; runtime discovery and non-Web adapter support pending).
 - [ ] Update game files without losing profiles or saves (stable game identity on source rescan implemented; profile/save migration UI pending).
 - [ ] Privacy-safe diagnostics and local compatibility reports (Web runtime session journal and last-run summary implemented; compatibility report export UI pending).
 - [ ] Runtime updater, signatures and rollback (signed artifact installation, bounded package container, SAF package import and verified-runtime list implemented; release trust root, catalog, rollback and update UI remain pending).

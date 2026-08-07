@@ -17,6 +17,14 @@
     <string name="runtime_preference">Runtime preference: %1$s</string>
     <string name="runtime_preference_auto">Auto</string>
     <string name="runtime_profile_save_failed">Could not save runtime preference: %1$s</string>
+    <string name="export_web_save">Export Web save</string>
+    <string name="import_web_save">Import Web save</string>
+    <string name="exporting_web_save">Exporting saves for %1$s&#8230;</string>
+    <string name="importing_web_save">Importing saves for %1$s&#8230;</string>
+    <string name="web_save_exported">Exported saves for %1$s</string>
+    <string name="web_save_imported">Imported saves for %1$s</string>
+    <string name="web_save_export_failed">No valid Web save is available for %1$s</string>
+    <string name="web_save_import_failed">The selected save does not match %1$s or its current build</string>
     <string name="files_indexed">Indexed files: %1$d</string>
     <string name="scan_warnings">Warnings: %1$d</string>
     <string name="last_web_session">Last Web run: %1$s, diagnostics: %2$d</string>
