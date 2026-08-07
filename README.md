@@ -15,6 +15,7 @@ The repository currently contains the first vertical slice:
 - transactional, fingerprint-versioned working copies in app-managed storage;
 - engine detection for Ren'Py, RPG Maker, HTML5, LÖVE, Godot, Unity, GameMaker, Unreal and generic Windows PE layouts;
 - passive PE metadata parsing and versioned fingerprints from structure plus selected file hashes;
+- bounded Ren'Py metadata probing that selects a concrete version channel when the game proves one;
 - validated runtime manifest and compatibility recipe schemas v1;
 - bounded signed runtime-package import through SAF, with a verified installed-runtime list;
 - per-game runtime-route status using installed manifests, device ABI/API and native page size;

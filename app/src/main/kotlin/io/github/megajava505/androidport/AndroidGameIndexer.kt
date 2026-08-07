@@ -10,6 +10,7 @@ import io.github.megajava505.androidport.archives.GameArchiveFormat
 import io.github.megajava505.androidport.detection.DetectorPipeline
 import io.github.megajava505.androidport.detection.DetectionResult
 import io.github.megajava505.androidport.detection.DetectionEvidence
+import io.github.megajava505.androidport.detection.EngineKind
 import io.github.megajava505.androidport.detection.FingerprintComputer
 import io.github.megajava505.androidport.detection.GameContentReader
 import io.github.megajava505.androidport.detection.GameFile
@@ -20,6 +21,7 @@ import io.github.megajava505.androidport.detection.PathResult
 import io.github.megajava505.androidport.detection.PeAnalyzer
 import io.github.megajava505.androidport.detection.SafeRelativePath
 import io.github.megajava505.androidport.detection.RuntimeCandidate
+import io.github.megajava505.androidport.detection.RenPyVersionProbe
 import io.github.megajava505.androidport.detection.WebRuntimeDecision
 import io.github.megajava505.androidport.detection.WebRuntimeProbe
 import java.io.File
@@ -163,30 +165,45 @@ class AndroidGameIndexer(
         reader: GameContentReader,
     ): ImportedGame {
         val detected = detector.detect(index)
+        val versioned = if (detected.primary.engine == EngineKind.RENPY) {
+            val assessment = RenPyVersionProbe.assess(index, reader)
+            detected.copy(
+                primary = detected.primary.copy(
+                    evidence = detected.primary.evidence + listOfNotNull(assessment.evidence()),
+                    runtimeCandidates = listOf(assessment.runtimeCandidate()) +
+                        detected.primary.runtimeCandidates.filterNot {
+                            it.runtimeId == "renpy-compatible"
+                        },
+                ),
+                indexWarnings = detected.indexWarnings + assessment.warnings,
+            )
+        } else {
+            detected
+        }
         val webAssessment = WebRuntimeProbe.assess(
             index = index,
-            engine = detected.primary.engine,
-            entryPoint = detected.primary.entryPoint,
+            engine = versioned.primary.engine,
+            entryPoint = versioned.primary.entryPoint,
             reader = reader,
         )
         val detection = if (webAssessment.decision == WebRuntimeDecision.WINDOWS_FALLBACK) {
-            val existingWine = detected.primary.runtimeCandidates.firstOrNull {
+            val existingWine = versioned.primary.runtimeCandidates.firstOrNull {
                 it.runtimeId.startsWith("wine", ignoreCase = true)
             }
             val wine = (existingWine ?: RuntimeCandidate("wine-safe", 100, "Windows fallback required"))
                 .copy(score = 100, reason = "Desktop Node/NW.js dependency detected; use a recipe or Windows fallback")
-            detected.copy(
-                primary = detected.primary.copy(
-                    evidence = detected.primary.evidence + webAssessment.issues.map { issue ->
+            versioned.copy(
+                primary = versioned.primary.copy(
+                    evidence = versioned.primary.evidence + webAssessment.issues.map { issue ->
                         DetectionEvidence(issue.path, issue.detail)
                     },
-                    runtimeCandidates = listOf(wine) + detected.primary.runtimeCandidates.filterNot {
+                    runtimeCandidates = listOf(wine) + versioned.primary.runtimeCandidates.filterNot {
                         it.runtimeId == wine.runtimeId
                     },
                 ),
             )
         } else {
-            detected
+            versioned
         }
         val fingerprintReport = FingerprintComputer.compute(
             index = index,
