@@ -52,7 +52,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 - [ ] Save discovery, snapshots, export and restore (bounded core snapshot/verify/restore implemented; runtime discovery and SAF UI pending).
 - [ ] Update game files without losing profiles or saves (stable game identity on source rescan implemented; profile/save migration UI pending).
 - [ ] Privacy-safe diagnostics and local compatibility reports.
-- [ ] Runtime updater, signatures and rollback.
+- [ ] Runtime updater, signatures and rollback (signed artifact installation is implemented; catalog/update UI remains pending).
 
 ## 6. Optional later work
 
