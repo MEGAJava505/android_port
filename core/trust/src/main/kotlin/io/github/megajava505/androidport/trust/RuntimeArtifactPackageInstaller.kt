@@ -21,6 +21,24 @@ class RuntimeArtifactPackageInstaller(
         require(maxManifestBytes > 0)
     }
 
+    fun install(packageInput: InputStream, stagingDirectory: Path): RuntimeArtifactInstallResult {
+        val stagingRoot = stagingDirectory.toAbsolutePath().normalize()
+        return try {
+            Files.createDirectories(stagingRoot)
+            val staged = Files.createTempFile(stagingRoot, "runtime-package-", ".aprt")
+            try {
+                copyBounded(packageInput, staged, maxPackageBytes, "runtime package")
+                install(staged)
+            } finally {
+                deleteTemporaryFile(staged)
+            }
+        } catch (error: IOException) {
+            invalid("runtime package cannot be staged: " + (error.message ?: "read failed"))
+        } catch (error: RuntimeException) {
+            invalid("runtime package cannot be staged: " + (error.message ?: "read failed"))
+        }
+    }
+
     fun install(packagePath: Path): RuntimeArtifactInstallResult {
         val source = packagePath.toAbsolutePath().normalize()
         val size = runCatching { Files.size(source) }.getOrElse { error ->
@@ -30,9 +48,15 @@ class RuntimeArtifactPackageInstaller(
 
         return try {
             ZipFile(source.toFile()).use { zip ->
-                val entries = zip.entries().asSequence().toList()
                 val byName = linkedMapOf<String, ZipEntry>()
-                entries.forEach { entry ->
+                val entries = zip.entries()
+                var entryCount = 0
+                while (entries.hasMoreElements()) {
+                    entryCount++
+                    if (entryCount > REQUIRED_ENTRIES.size) {
+                        return invalid("runtime package contains an unsupported or duplicate entry")
+                    }
+                    val entry = entries.nextElement()
                     if (entry.isDirectory || entry.name !in REQUIRED_ENTRIES || byName.put(entry.name, entry) != null) {
                         return invalid("runtime package contains an unsupported or duplicate entry")
                     }
@@ -43,13 +67,13 @@ class RuntimeArtifactPackageInstaller(
                 val manifestPath = Files.createTempFile("runtime-manifest-", ".bin")
                 try {
                     zip.getInputStream(manifestEntry).use { input ->
-                        copyBounded(input, manifestPath, maxManifestBytes)
+                        copyBounded(input, manifestPath, maxManifestBytes, "runtime manifest")
                     }
                     val manifest = RuntimeManifestCodec.read(manifestPath)
                     val artifactEntry = byName.getValue(ARTIFACT_ENTRY)
                     zip.getInputStream(artifactEntry).use { artifact -> installer.install(manifest, artifact) }
                 } finally {
-                    Files.deleteIfExists(manifestPath)
+                    deleteTemporaryFile(manifestPath)
                 }
             }
         } catch (error: IOException) {
@@ -59,7 +83,7 @@ class RuntimeArtifactPackageInstaller(
         }
     }
 
-    private fun copyBounded(input: InputStream, target: Path, limit: Long) {
+    private fun copyBounded(input: InputStream, target: Path, limit: Long, label: String) {
         var copied = 0L
         Files.newOutputStream(target, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE).use { output ->
             val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -70,9 +94,9 @@ class RuntimeArtifactPackageInstaller(
                 copied = try {
                     Math.addExact(copied, read.toLong())
                 } catch (_: ArithmeticException) {
-                    throw IOException("runtime manifest size overflow")
+                    throw IOException(label + " size overflow")
                 }
-                if (copied > limit) throw IOException("runtime manifest exceeds the configured size limit")
+                if (copied > limit) throw IOException(label + " exceeds the configured size limit")
                 output.write(buffer, 0, read)
             }
         }
@@ -81,6 +105,16 @@ class RuntimeArtifactPackageInstaller(
     private fun invalid(detail: String) = RuntimeArtifactInstallResult(
         TrustVerification(TrustDecision.INVALID_DOCUMENT, detail = detail),
     )
+
+    private fun deleteTemporaryFile(path: Path) {
+        try {
+            Files.deleteIfExists(path)
+        } catch (_: IOException) {
+            // A private-cache residue must not rewrite a completed trust/install result.
+        } catch (_: SecurityException) {
+            // The caller can clear its private cache later.
+        }
+    }
 
     private companion object {
         const val MANIFEST_ENTRY = "manifest-v1.bin"

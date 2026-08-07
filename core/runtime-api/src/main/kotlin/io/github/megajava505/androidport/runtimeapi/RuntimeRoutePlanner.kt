@@ -5,7 +5,7 @@ import io.github.megajava505.androidport.detection.RuntimeCandidate
 
 data class RuntimeDeviceProfile(
     val androidApi: Int,
-    val abi: RuntimeAbi,
+    val abi: RuntimeAbi?,
     val nativePageSize: Int,
 )
 
@@ -119,9 +119,9 @@ object RuntimeRoutePlanner {
             RuntimeRouteRejectionCode.ANDROID_API_UNSUPPORTED,
             "requires Android API ${runtime.manifest.minAndroidApi}",
         )
-        if (device.abi !in runtime.manifest.supportedAbis) return reject(
+        if (device.abi == null || device.abi !in runtime.manifest.supportedAbis) return reject(
             RuntimeRouteRejectionCode.ABI_UNSUPPORTED,
-            "ABI ${device.abi.wireValue} is unavailable",
+            "ABI " + (device.abi?.wireValue ?: "unknown") + " is unavailable",
         )
         if (runtime.manifest.nativePageSizes.isNotEmpty() && device.nativePageSize !in runtime.manifest.nativePageSizes) {
             return reject(

@@ -95,6 +95,19 @@ class RuntimeRoutePlannerTest {
         assertEquals(RuntimeRouteRejectionCode.NO_CANDIDATES, plan.rejections.single().code)
     }
 
+    @Test
+    fun rejectsAnUnknownDeviceAbi() {
+        val plan = RuntimeRoutePlanner.plan(
+            engine = EngineKind.HTML5,
+            candidates = listOf(RuntimeCandidate("web-rpgm", 100, "preferred")),
+            installedRuntimes = listOf(installed("web-rpgm", EngineKind.HTML5)),
+            device = device.copy(abi = null),
+        )
+
+        assertNull(plan.selected)
+        assertEquals(RuntimeRouteRejectionCode.ABI_UNSUPPORTED, plan.rejections.single().code)
+    }
+
     private fun installed(
         id: String,
         engine: EngineKind,

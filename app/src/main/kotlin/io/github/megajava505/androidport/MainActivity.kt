@@ -3,7 +3,10 @@ package io.github.megajava505.androidport
 import android.content.Intent
 import android.content.ActivityNotFoundException
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.system.Os
+import android.system.OsConstants
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -40,6 +43,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.megajava505.androidport.detection.EngineKind
+import io.github.megajava505.androidport.trust.InstalledRuntimeArtifact
+import io.github.megajava505.androidport.runtimeapi.InstalledRuntime
+import io.github.megajava505.androidport.runtimeapi.RuntimeAbi
+import io.github.megajava505.androidport.runtimeapi.RuntimeDeviceProfile
+import io.github.megajava505.androidport.runtimeapi.RuntimeRoutePlan
+import io.github.megajava505.androidport.runtimeapi.RuntimeRoutePlanner
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -62,11 +71,14 @@ class MainActivity : ComponentActivity() {
     private val library = mutableStateListOf<ImportedGame>()
     private val preparedGameIds = mutableStateListOf<String>()
     private val lastWebSessions = mutableStateMapOf<String, WebRuntimeSessionSummary>()
+    private val installedRuntimes = mutableStateListOf<InstalledRuntimeArtifact>()
+    private val runtimeRoutes = mutableStateMapOf<String, RuntimeRoutePlan>()
     private val scanExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private lateinit var indexer: AndroidGameIndexer
     private lateinit var store: GameLibraryStore
     private lateinit var managedGameStore: ManagedGameStore
     private lateinit var loveGamePackager: LoveGamePackager
+    private lateinit var runtimePackageManager: RuntimePackageManager
     private var status by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,14 +87,19 @@ class MainActivity : ComponentActivity() {
         store = GameLibraryStore(applicationContext)
         managedGameStore = ManagedGameStore(applicationContext)
         loveGamePackager = LoveGamePackager(applicationContext)
+        runtimePackageManager = RuntimePackageManager(applicationContext)
         library += store.load()
         preparedGameIds += library.filter { managedGameStore.find(it) != null }.map(ImportedGame::id)
+        refreshRuntimeRoutes()
         refreshWebSessions()
         setContent {
             AndroidPortTheme {
                 LibraryScreen(
                     games = library,
                     preparedGameIds = preparedGameIds,
+                    installedRuntimes = installedRuntimes,
+                    trustedReleaseKeysConfigured = runtimePackageManager.hasTrustedReleaseKeys,
+                    runtimeRoutes = runtimeRoutes,
                     lastWebSessions = lastWebSessions,
                     status = status,
                     onFolder = { import(it, ImportMode.FOLDER) },
@@ -91,6 +108,7 @@ class MainActivity : ComponentActivity() {
                     onPrepare = ::prepare,
                     onRescan = { game -> import(game.sourceUri, game.sourceKind.importMode()) },
                     onLoveLaunch = ::launchExternalLove,
+                    onRuntimePackage = ::installRuntimePackage,
                     onLaunch = { game -> WebRuntimeActivity.intent(this, game)?.let(::startActivity) },
                 )
             }
@@ -128,6 +146,7 @@ class MainActivity : ComponentActivity() {
                     library.removeAll { it.sourceUri == updatedGame.sourceUri }
                     library += updatedGame
                     store.save(library)
+                    refreshRuntimeRoutes()
                     status = null
                 }
             }.onFailure { error ->
@@ -163,7 +182,77 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (::store.isInitialized) refreshWebSessions()
+        if (::store.isInitialized) {
+            refreshWebSessions()
+            refreshInstalledRuntimes()
+        }
+    }
+
+    private fun refreshInstalledRuntimes() {
+        if (!::runtimePackageManager.isInitialized || scanExecutor.isShutdown) return
+        scanExecutor.execute {
+            runCatching { runtimePackageManager.listVerified() }
+                .onSuccess { verified ->
+                    runOnUiThread { replaceInstalledRuntimes(verified) }
+                }
+        }
+    }
+
+    private fun replaceInstalledRuntimes(verified: List<InstalledRuntimeArtifact>) {
+        installedRuntimes.clear()
+        installedRuntimes += verified
+        refreshRuntimeRoutes()
+    }
+
+    private fun refreshRuntimeRoutes() {
+        runtimeRoutes.clear()
+        val installed = BuiltinRuntimeRegistry.runtimes + installedRuntimes.map { runtime ->
+            InstalledRuntime(runtime.manifest, verified = runtime.verification.trusted)
+        }
+        val device = currentRuntimeDeviceProfile()
+        library.forEach { game ->
+            runtimeRoutes[game.id] = RuntimeRoutePlanner.plan(
+                engine = game.detection.primary.engine,
+                candidates = game.detection.primary.runtimeCandidates,
+                installedRuntimes = installed,
+                device = device,
+            )
+        }
+    }
+
+    private fun installRuntimePackage(uri: Uri) {
+        status = getString(R.string.installing_runtime_package)
+        scanExecutor.execute {
+            runCatching { runtimePackageManager.install(contentResolver, uri) }
+                .onSuccess { report ->
+                    runOnUiThread {
+                        if (report.result.verification.trusted) {
+                            replaceInstalledRuntimes(report.verifiedRuntimes)
+                        }
+                        status = if (report.result.verification.trusted && report.installed != null) {
+                            getString(
+                                R.string.runtime_package_installed,
+                                report.installed.manifest.displayName,
+                                report.installed.manifest.runtimeVersion,
+                            )
+                        } else {
+                            getString(
+                                R.string.runtime_package_rejected,
+                                report.result.verification.decision.name,
+                                report.result.verification.detail,
+                            )
+                        }
+                    }
+                }
+                .onFailure { error ->
+                    runOnUiThread {
+                        status = getString(
+                            R.string.runtime_package_failed,
+                            error.message ?: error.javaClass.simpleName,
+                        )
+                    }
+                }
+        }
     }
 
     private fun refreshWebSessions() {
@@ -228,6 +317,9 @@ class MainActivity : ComponentActivity() {
 private fun LibraryScreen(
     games: List<ImportedGame>,
     preparedGameIds: List<String>,
+    installedRuntimes: List<InstalledRuntimeArtifact>,
+    trustedReleaseKeysConfigured: Boolean,
+    runtimeRoutes: Map<String, RuntimeRoutePlan>,
     lastWebSessions: Map<String, WebRuntimeSessionSummary>,
     status: String?,
     onFolder: (Uri) -> Unit,
@@ -236,6 +328,7 @@ private fun LibraryScreen(
     onPrepare: (ImportedGame) -> Unit,
     onRescan: (ImportedGame) -> Unit,
     onLoveLaunch: (ImportedGame) -> Unit,
+    onRuntimePackage: (Uri) -> Unit,
     onLaunch: (ImportedGame) -> Unit,
 ) {
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -246,6 +339,9 @@ private fun LibraryScreen(
     }
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(onFile)
+    }
+    val runtimePackagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(onRuntimePackage)
     }
 
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -296,6 +392,16 @@ private fun LibraryScreen(
                         Text(stringResource(R.string.choose_file))
                     }
                 }
+                Spacer(Modifier.height(18.dp))
+                RuntimePackagesPanel(
+                    installedRuntimes = installedRuntimes,
+                    trustedReleaseKeysConfigured = trustedReleaseKeysConfigured,
+                    onInstall = {
+                        runtimePackagePicker.launch(
+                            arrayOf("application/zip", "application/octet-stream"),
+                        )
+                    },
+                )
             }
 
             status?.let { message ->
@@ -313,6 +419,7 @@ private fun LibraryScreen(
                     GameCard(
                         game = game,
                         prepared = game.id in preparedGameIds,
+                        runtimeRoute = runtimeRoutes[game.id],
                         lastWebSession = lastWebSessions[game.id],
                         onPrepare = { onPrepare(game) },
                         onRescan = { onRescan(game) },
@@ -320,6 +427,62 @@ private fun LibraryScreen(
                         onLaunch = { onLaunch(game) },
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RuntimePackagesPanel(
+    installedRuntimes: List<InstalledRuntimeArtifact>,
+    trustedReleaseKeysConfigured: Boolean,
+    onInstall: () -> Unit,
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(20.dp)) {
+            Text(
+                text = stringResource(R.string.runtime_packages_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = stringResource(
+                    if (trustedReleaseKeysConfigured) {
+                        R.string.runtime_packages_trust_configured
+                    } else {
+                        R.string.runtime_packages_trust_missing
+                    },
+                ),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            Button(onClick = onInstall) {
+                Text(stringResource(R.string.install_runtime_package))
+            }
+            if (installedRuntimes.isNotEmpty()) {
+                Spacer(Modifier.height(10.dp))
+                Text(stringResource(R.string.installed_runtimes))
+                installedRuntimes.forEach { runtime ->
+                    Text(
+                        stringResource(
+                            R.string.installed_runtime,
+                            runtime.manifest.displayName,
+                            runtime.manifest.runtimeVersion,
+                        ),
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            } else {
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    stringResource(R.string.no_verified_runtimes),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
@@ -344,6 +507,7 @@ private fun EmptyLibraryCard() {
 private fun GameCard(
     game: ImportedGame,
     prepared: Boolean,
+    runtimeRoute: RuntimeRoutePlan?,
     lastWebSession: WebRuntimeSessionSummary?,
     onPrepare: () -> Unit,
     onRescan: () -> Unit,
@@ -363,6 +527,25 @@ private fun GameCard(
             Text(stringResource(R.string.confidence, detection.confidence))
             detection.runtimeCandidates.firstOrNull()?.let { candidate ->
                 Text(stringResource(R.string.runtime, candidate.runtimeId))
+            }
+            runtimeRoute?.selected?.let { route ->
+                Text(
+                    stringResource(
+                        R.string.runtime_route_selected,
+                        route.runtime.manifest.displayName,
+                        route.runtime.manifest.runtimeVersion,
+                    ),
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            } ?: runtimeRoute?.rejections?.take(2)?.forEach { rejection ->
+                Text(
+                    stringResource(
+                        R.string.runtime_route_rejected,
+                        rejection.runtimeId ?: "none",
+                        rejection.code.name,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
             Text(stringResource(R.string.files_indexed, game.indexedFiles))
             if (game.detection.indexWarnings.isNotEmpty()) {
@@ -439,3 +622,19 @@ private val WEB_ENGINES = setOf(
     EngineKind.RPG_MAKER_MV,
     EngineKind.RPG_MAKER_MZ,
 )
+
+private fun currentRuntimeDeviceProfile(): RuntimeDeviceProfile {
+    val abi = Build.SUPPORTED_ABIS
+        .asSequence()
+        .mapNotNull { value ->
+            when (value) {
+                "arm64-v8a" -> RuntimeAbi.ARM64_V8A
+                "x86_64" -> RuntimeAbi.X86_64
+                else -> null
+            }
+        }
+        .firstOrNull()
+    val pageSize = runCatching { Os.sysconf(OsConstants._SC_PAGESIZE).toInt() }
+        .getOrDefault(0)
+    return RuntimeDeviceProfile(Build.VERSION.SDK_INT, abi, pageSize)
+}

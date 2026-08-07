@@ -28,7 +28,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 - [x] Freeze runtime manifest and compatibility recipe schemas version 1.
 - [x] Define Binder/AIDL session and diagnostic contracts (Android compilation remains in CI).
 - [x] Validate signed runtime and compatibility manifests against a pinned/revocable trust store.
-- [x] Select a verified runtime route using manifest, ABI, Android API and native page-size constraints.
+- [x] Select a verified runtime route using manifest, ABI, Android API and native page-size constraints (the game card now displays the selected route or bounded rejection reasons).
 - [x] Implement transactional adapter application and rollback in the core store.
 
 ## 3. Specialized runtimes
@@ -52,7 +52,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 - [ ] Save discovery, snapshots, export and restore (bounded core snapshot/verify/restore and Web storage snapshot implemented; runtime discovery and SAF UI pending).
 - [ ] Update game files without losing profiles or saves (stable game identity on source rescan implemented; profile/save migration UI pending).
 - [ ] Privacy-safe diagnostics and local compatibility reports (Web runtime session journal and last-run summary implemented; compatibility report export UI pending).
-- [ ] Runtime updater, signatures and rollback (signed artifact installation and bounded package container implemented; trust-root/catalog/update UI remains pending).
+- [ ] Runtime updater, signatures and rollback (signed artifact installation, bounded package container, SAF package import and verified-runtime list implemented; release trust root, catalog, rollback and update UI remain pending).
 
 ## 6. Optional later work
 

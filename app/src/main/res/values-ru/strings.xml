@@ -32,4 +32,17 @@
     <string name="love_package_failed">&#x41D;&#x435; &#x443;&#x434;&#x430;&#x43B;&#x43E;&#x441;&#x44C; &#x43F;&#x43E;&#x434;&#x433;&#x43E;&#x442;&#x43E;&#x432;&#x438;&#x442;&#x44C; %1$s &#x434;&#x43B;&#x44F; LOVE: %2$s</string>
     <string name="last_web_session">&#x41F;&#x43E;&#x441;&#x43B;&#x435;&#x434;&#x43D;&#x438;&#x439; Web-&#x437;&#x430;&#x43F;&#x443;&#x441;&#x43A;: %1$s, &#x434;&#x438;&#x430;&#x433;&#x43D;&#x43E;&#x441;&#x442;&#x438;&#x43A;&#x430;: %2$d</string>
     <string name="last_web_failure">&#x41E;&#x448;&#x438;&#x431;&#x43A;&#x430;: %1$s</string>
+    <string name="runtime_packages_title">Runtime-&#x43F;&#x430;&#x43A;&#x435;&#x442;&#x44B;</string>
+    <string name="runtime_packages_trust_missing">&#x414;&#x43E;&#x432;&#x435;&#x440;&#x435;&#x43D;&#x43D;&#x44B;&#x435; &#x43A;&#x43B;&#x44E;&#x447;&#x438; &#x440;&#x435;&#x43B;&#x438;&#x437;&#x43E;&#x432; &#x43D;&#x435; &#x43D;&#x430;&#x441;&#x442;&#x440;&#x43E;&#x435;&#x43D;&#x44B;. &#x41F;&#x430;&#x43A;&#x435;&#x442;&#x44B; &#x431;&#x443;&#x434;&#x443;&#x442; &#x43E;&#x442;&#x43A;&#x43B;&#x43E;&#x43D;&#x44F;&#x442;&#x44C;&#x441;&#x44F;, &#x43F;&#x43E;&#x43A;&#x430; &#x43A;&#x43B;&#x44E;&#x447; &#x43D;&#x435; &#x431;&#x443;&#x434;&#x435;&#x442; &#x437;&#x430;&#x43A;&#x440;&#x435;&#x43F;&#x43B;&#x451;&#x43D;.</string>
+    <string name="runtime_packages_trust_configured">&#x41F;&#x430;&#x43A;&#x435;&#x442;&#x44B; &#x43F;&#x440;&#x43E;&#x432;&#x435;&#x440;&#x44F;&#x44E;&#x442;&#x441;&#x44F; &#x43F;&#x43E; &#x437;&#x430;&#x43A;&#x440;&#x435;&#x43F;&#x43B;&#x451;&#x43D;&#x43D;&#x44B;&#x43C; &#x43A;&#x43B;&#x44E;&#x447;&#x430;&#x43C; &#x440;&#x435;&#x43B;&#x438;&#x437;&#x430; &#x434;&#x43E; &#x443;&#x441;&#x442;&#x430;&#x43D;&#x43E;&#x432;&#x43A;&#x438;.</string>
+    <string name="install_runtime_package">&#x423;&#x441;&#x442;&#x430;&#x43D;&#x43E;&#x432;&#x438;&#x442;&#x44C; &#x43F;&#x430;&#x43A;&#x435;&#x442; runtime</string>
+    <string name="installed_runtimes">&#x423;&#x441;&#x442;&#x430;&#x43D;&#x43E;&#x432;&#x43B;&#x435;&#x43D;&#x43D;&#x44B;&#x435; &#x43F;&#x440;&#x43E;&#x432;&#x435;&#x440;&#x435;&#x43D;&#x43D;&#x44B;&#x435; runtime</string>
+    <string name="installed_runtime">%1$s %2$s</string>
+    <string name="no_verified_runtimes">&#x41F;&#x440;&#x43E;&#x432;&#x435;&#x440;&#x435;&#x43D;&#x43D;&#x44B;&#x445; runtime &#x43F;&#x43E;&#x43A;&#x430; &#x43D;&#x435;&#x442;</string>
+    <string name="installing_runtime_package">&#x41F;&#x440;&#x43E;&#x432;&#x435;&#x440;&#x43A;&#x430; &#x43F;&#x430;&#x43A;&#x435;&#x442;&#x430; runtime&#8230;</string>
+    <string name="runtime_package_installed">&#x423;&#x441;&#x442;&#x430;&#x43D;&#x43E;&#x432;&#x43B;&#x435;&#x43D; %1$s %2$s</string>
+    <string name="runtime_package_rejected">&#x41F;&#x430;&#x43A;&#x435;&#x442; runtime &#x43E;&#x442;&#x43A;&#x43B;&#x43E;&#x43D;&#x451;&#x43D; (%1$s): %2$s</string>
+    <string name="runtime_package_failed">&#x41D;&#x435; &#x443;&#x434;&#x430;&#x43B;&#x43E;&#x441;&#x44C; &#x43F;&#x440;&#x43E;&#x447;&#x438;&#x442;&#x430;&#x442;&#x44C; &#x43F;&#x430;&#x43A;&#x435;&#x442; runtime: %1$s</string>
+    <string name="runtime_route_selected">&#x412;&#x44b;&#x431;&#x440;&#x430;&#x43d; &#x43c;&#x430;&#x440;&#x448;&#x440;&#x443;&#x442;: %1$s %2$s</string>
+    <string name="runtime_route_rejected">&#x41c;&#x430;&#x440;&#x448;&#x440;&#x443;&#x442; %1$s &#x43e;&#x442;&#x43a;&#x43b;&#x43e;&#x43d;&#x451;&#x43d;: %2$s</string>
 </resources>

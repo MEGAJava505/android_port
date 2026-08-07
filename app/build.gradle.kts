@@ -33,6 +33,7 @@ android {
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
     }
 
@@ -47,6 +48,7 @@ dependencies {
     implementation(project(":core:input"))
     implementation(project(":core:storage"))
     implementation(project(":core:runtime-api"))
+    implementation(project(":core:trust"))
     implementation(project(":runtime-ipc"))
 
     implementation(platform(libs.androidx.compose.bom))

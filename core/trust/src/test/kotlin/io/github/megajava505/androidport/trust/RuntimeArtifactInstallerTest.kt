@@ -115,6 +115,38 @@ class RuntimeArtifactInstallerTest {
     }
 
     @Test
+    fun stagesPackageStreamWithinBoundAndCleansTempCopy() {
+        val root = Files.createTempDirectory("runtime-package-")
+        val artifact = "runtime-package".toByteArray()
+        val packagePath = root.resolve("source.aprt")
+        writePackage(packagePath, signedManifest(artifact), artifact)
+        val staging = root.resolve("staging")
+        val installer = RuntimeArtifactInstaller(root.resolve("installed"), verifier())
+
+        val result = Files.newInputStream(packagePath).use { input ->
+            RuntimeArtifactPackageInstaller(installer).install(input, staging)
+        }
+
+        assertEquals(TrustDecision.TRUSTED, result.verification.decision)
+        assertContentEquals(artifact, Files.readAllBytes(assertNotNull(result.artifactPath)))
+        assertEquals(0L, Files.list(staging).use { it.count() })
+    }
+
+    @Test
+    fun rejectsOversizedPackageStreamBeforeOpeningZip() {
+        val root = Files.createTempDirectory("runtime-package-")
+        val staging = root.resolve("staging")
+        val installer = RuntimeArtifactInstaller(root.resolve("installed"), verifier())
+
+        val result = RuntimeArtifactPackageInstaller(installer, maxPackageBytes = 4)
+            .install(ByteArrayInputStream("12345".toByteArray()), staging)
+
+        assertEquals(TrustDecision.INVALID_DOCUMENT, result.verification.decision)
+        assertEquals(0L, Files.list(staging).use { it.count() })
+        assertEquals(0L, Files.list(root.resolve("installed")).use { it.count() })
+    }
+
+    @Test
     fun `bounds the manifest entry before decoding it`() {
         val root = Files.createTempDirectory("runtime-package-")
         val installer = RuntimeArtifactInstaller(root.resolve("installed"), verifier())

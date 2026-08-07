@@ -16,11 +16,13 @@ The repository currently contains the first vertical slice:
 - engine detection for Ren'Py, RPG Maker, HTML5, LÖVE, Godot, Unity, GameMaker, Unreal and generic Windows PE layouts;
 - passive PE metadata parsing and versioned fingerprints from structure plus selected file hashes;
 - validated runtime manifest and compatibility recipe schemas v1;
+- bounded signed runtime-package import through SAF, with a verified installed-runtime list;
+- per-game runtime-route status using installed manifests, device ABI/API and native page size;
 - an initial offline, per-game-profile WebView runner for HTML5 and RPG Maker MV/MZ;
 - an optional external LÖVE handoff for user-owned `.love` files and prepared LÖVE folders/archives when `org.love2d.android` is installed;
 - JVM unit tests using synthetic game structures only.
 
-Device validation of the Web runner, input overlays, save management and Wine integration are planned next. See [deep-research-report.md](deep-research-report.md) for the full research and implementation plan.
+No release signing key is pinned yet, so external runtime packages with unknown keys are deliberately rejected. Device validation of the Web runner, runtime release-key selection, specialized runtime modules and Wine integration remain pending. See [deep-research-report.md](deep-research-report.md) for the full research and implementation plan.
 
 ## Build
 
