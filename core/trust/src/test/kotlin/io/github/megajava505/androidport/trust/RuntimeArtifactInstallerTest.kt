@@ -7,6 +7,7 @@ import io.github.megajava505.androidport.runtimeapi.RUNTIME_MANIFEST_SCHEMA_VERS
 import io.github.megajava505.androidport.runtimeapi.RUNTIME_PLUGIN_API_VERSION
 import io.github.megajava505.androidport.runtimeapi.RuntimeAbi
 import io.github.megajava505.androidport.runtimeapi.RuntimeCapability
+import io.github.megajava505.androidport.runtimeapi.RuntimeCatalogEntry
 import io.github.megajava505.androidport.runtimeapi.RuntimeKind
 import io.github.megajava505.androidport.runtimeapi.RuntimeManifest
 import io.github.megajava505.androidport.runtimeapi.RuntimeManifestCodec
@@ -101,6 +102,44 @@ class RuntimeArtifactInstallerTest {
     }
 
     @Test
+    fun `installs only when the package matches its trusted catalog entry`() {
+        val root = Files.createTempDirectory("runtime-package-catalog-")
+        val installer = RuntimeArtifactInstaller(root.resolve("installed"), verifier())
+        val artifact = "catalog-runtime-package".toByteArray()
+        val manifest = signedManifest(artifact)
+        val packagePath = root.resolve("runtime.aprt")
+        writePackage(packagePath, manifest, artifact)
+        val entry = catalogEntry(packagePath, manifest)
+
+        val result = RuntimeArtifactPackageInstaller(installer).install(packagePath, entry)
+
+        assertEquals(TrustDecision.TRUSTED, result.verification.decision)
+        assertContentEquals(artifact, Files.readAllBytes(assertNotNull(result.artifactPath)))
+    }
+
+    @Test
+    fun `catalog hash or identity mismatch cannot touch the artifact installer`() {
+        val root = Files.createTempDirectory("runtime-package-catalog-")
+        val installedRoot = root.resolve("installed")
+        val installer = RuntimeArtifactInstaller(installedRoot, verifier())
+        val artifact = "catalog-runtime-package".toByteArray()
+        val manifest = signedManifest(artifact)
+        val packagePath = root.resolve("runtime.aprt")
+        writePackage(packagePath, manifest, artifact)
+        val entry = catalogEntry(packagePath, manifest)
+        val packageInstaller = RuntimeArtifactPackageInstaller(installer)
+
+        val wrongSize = packageInstaller.install(packagePath, entry.copy(packageBytes = entry.packageBytes + 1))
+        val wrongHash = packageInstaller.install(packagePath, entry.copy(packageSha256 = "0".repeat(64)))
+        val wrongIdentity = packageInstaller.install(packagePath, entry.copy(runtimeId = "renpy-8"))
+
+        assertEquals(TrustDecision.INVALID_DOCUMENT, wrongSize.verification.decision)
+        assertEquals(TrustDecision.INVALID_DOCUMENT, wrongHash.verification.decision)
+        assertEquals(TrustDecision.INVALID_DOCUMENT, wrongIdentity.verification.decision)
+        assertEquals(0L, Files.list(installedRoot).use { it.count() })
+    }
+
+    @Test
     fun `rejects extra package entries before touching the installer`() {
         val root = Files.createTempDirectory("runtime-package-")
         val installer = RuntimeArtifactInstaller(root.resolve("installed"), verifier())
@@ -118,13 +157,15 @@ class RuntimeArtifactInstallerTest {
     fun stagesPackageStreamWithinBoundAndCleansTempCopy() {
         val root = Files.createTempDirectory("runtime-package-")
         val artifact = "runtime-package".toByteArray()
+        val manifest = signedManifest(artifact)
         val packagePath = root.resolve("source.aprt")
-        writePackage(packagePath, signedManifest(artifact), artifact)
+        writePackage(packagePath, manifest, artifact)
         val staging = root.resolve("staging")
         val installer = RuntimeArtifactInstaller(root.resolve("installed"), verifier())
+        val entry = catalogEntry(packagePath, manifest)
 
         val result = Files.newInputStream(packagePath).use { input ->
-            RuntimeArtifactPackageInstaller(installer).install(input, staging)
+            RuntimeArtifactPackageInstaller(installer).install(input, staging, entry)
         }
 
         assertEquals(TrustDecision.TRUSTED, result.verification.decision)
@@ -203,6 +244,14 @@ class RuntimeArtifactInstallerTest {
     private fun sha256(value: ByteArray): String = MessageDigest.getInstance("SHA-256")
         .digest(value)
         .joinToString("") { byte -> "%02x".format(Locale.ROOT, byte) }
+
+    private fun catalogEntry(packagePath: java.nio.file.Path, manifest: RuntimeManifest) = RuntimeCatalogEntry(
+        runtimeId = manifest.runtimeId,
+        runtimeVersion = manifest.runtimeVersion,
+        packageSha256 = sha256(Files.readAllBytes(packagePath)),
+        packageBytes = Files.size(packagePath),
+        packageUrl = "https://example.test/runtime.aprt",
+    )
 
     private fun writePackage(
         packagePath: java.nio.file.Path,

@@ -43,6 +43,10 @@
     <string name="runtime_catalog_installed">Installed verified catalog with %1$d runtime entries</string>
     <string name="runtime_catalog_rejected">Runtime catalog rejected (%1$s): %2$s</string>
     <string name="runtime_catalog_failed">Could not read runtime catalog: %1$s</string>
+    <string name="download_catalog_runtime">Download and install selected runtime</string>
+    <string name="downloading_catalog_runtime">Downloading and verifying %1$s %2$s&#8230;</string>
+    <string name="runtime_catalog_entry_unavailable">The selected catalog entry is no longer trusted or current</string>
+    <string name="runtime_catalog_download_failed">Could not download runtime package: %1$s</string>
     <string name="installed_runtimes">Verified installed runtimes</string>
     <string name="installed_runtime">%1$s %2$s</string>
     <string name="no_verified_runtimes">No verified runtimes installed</string>

@@ -52,6 +52,7 @@ import io.github.megajava505.androidport.trust.InstalledRuntimeArtifact
 import io.github.megajava505.androidport.runtimeapi.InstalledRuntime
 import io.github.megajava505.androidport.runtimeapi.RuntimeAbi
 import io.github.megajava505.androidport.runtimeapi.RuntimeCatalog
+import io.github.megajava505.androidport.runtimeapi.RuntimeCatalogEntry
 import io.github.megajava505.androidport.runtimeapi.RuntimeDeviceProfile
 import io.github.megajava505.androidport.runtimeapi.RuntimeRoutePlan
 import io.github.megajava505.androidport.runtimeapi.RuntimeRoutePlanner
@@ -126,6 +127,7 @@ class MainActivity : ComponentActivity() {
                     onLoveLaunch = ::launchExternalLove,
                     onRuntimePackage = ::installRuntimePackage,
                     onRuntimeCatalog = ::installRuntimeCatalog,
+                    onInstallCatalogRuntime = ::installCatalogRuntime,
                     onPreferredRuntime = ::setPreferredRuntime,
                     onExportWebSave = ::exportWebSave,
                     onImportWebSave = ::importWebSave,
@@ -350,24 +352,7 @@ class MainActivity : ComponentActivity() {
         scanExecutor.execute {
             runCatching { runtimePackageManager.install(contentResolver, uri) }
                 .onSuccess { report ->
-                    runOnUiThread {
-                        if (report.result.verification.trusted) {
-                            replaceInstalledRuntimes(report.verifiedRuntimes)
-                        }
-                        status = if (report.result.verification.trusted && report.installed != null) {
-                            getString(
-                                R.string.runtime_package_installed,
-                                report.installed.manifest.displayName,
-                                report.installed.manifest.runtimeVersion,
-                            )
-                        } else {
-                            getString(
-                                R.string.runtime_package_rejected,
-                                report.result.verification.decision.name,
-                                report.result.verification.detail,
-                            )
-                        }
-                    }
+                    runOnUiThread { applyRuntimePackageReport(report) }
                 }
                 .onFailure { error ->
                     runOnUiThread {
@@ -377,6 +362,48 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+        }
+    }
+
+    private fun installCatalogRuntime(requested: RuntimeCatalogEntry) {
+        status = getString(
+            R.string.downloading_catalog_runtime,
+            requested.runtimeId,
+            requested.runtimeVersion,
+        )
+        scanExecutor.execute {
+            val entry = runtimeCatalogManager.findVerifiedEntry(requested.runtimeId, requested.runtimeVersion)
+            if (entry == null || entry != requested) {
+                runOnUiThread { status = getString(R.string.runtime_catalog_entry_unavailable) }
+                return@execute
+            }
+            runCatching { runtimePackageManager.installFromCatalog(entry) }
+                .onSuccess { report -> runOnUiThread { applyRuntimePackageReport(report) } }
+                .onFailure { error ->
+                    runOnUiThread {
+                        status = getString(
+                            R.string.runtime_catalog_download_failed,
+                            error.message ?: error.javaClass.simpleName,
+                        )
+                    }
+                }
+        }
+    }
+
+    private fun applyRuntimePackageReport(report: RuntimePackageInstallReport) {
+        if (report.result.verification.trusted) replaceInstalledRuntimes(report.verifiedRuntimes)
+        status = if (report.result.verification.trusted && report.installed != null) {
+            getString(
+                R.string.runtime_package_installed,
+                report.installed.manifest.displayName,
+                report.installed.manifest.runtimeVersion,
+            )
+        } else {
+            getString(
+                R.string.runtime_package_rejected,
+                report.result.verification.decision.name,
+                report.result.verification.detail,
+            )
         }
     }
 
@@ -489,6 +516,7 @@ private fun LibraryScreen(
     onLoveLaunch: (ImportedGame) -> Unit,
     onRuntimePackage: (Uri) -> Unit,
     onRuntimeCatalog: (Uri) -> Unit,
+    onInstallCatalogRuntime: (RuntimeCatalogEntry) -> Unit,
     onPreferredRuntime: (ImportedGame, String?) -> Unit,
     onExportWebSave: (ImportedGame, Uri) -> Unit,
     onImportWebSave: (ImportedGame, Uri) -> Unit,
@@ -596,6 +624,7 @@ private fun LibraryScreen(
                             arrayOf("application/octet-stream", "application/x-android-port-catalog"),
                         )
                     },
+                    onInstallCatalogRuntime = onInstallCatalogRuntime,
                 )
             }
 
@@ -648,6 +677,7 @@ private fun RuntimePackagesPanel(
     trustedReleaseKeysConfigured: Boolean,
     onInstall: () -> Unit,
     onCatalog: () -> Unit,
+    onInstallCatalogRuntime: (RuntimeCatalogEntry) -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -685,6 +715,7 @@ private fun RuntimePackagesPanel(
                     stringResource(R.string.runtime_catalog_loaded, catalog.entries.size),
                     color = MaterialTheme.colorScheme.primary,
                 )
+                RuntimeCatalogControl(catalog, onInstallCatalogRuntime)
             }
             if (installedRuntimes.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))
@@ -707,6 +738,37 @@ private fun RuntimePackagesPanel(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun RuntimeCatalogControl(
+    catalog: RuntimeCatalog,
+    onInstall: (RuntimeCatalogEntry) -> Unit,
+) {
+    var expanded by remember(catalog.catalogId, catalog.generatedAtEpochMillis) { mutableStateOf(false) }
+    var selected by remember(catalog.catalogId, catalog.generatedAtEpochMillis) {
+        mutableStateOf(catalog.entries.first())
+    }
+    Spacer(Modifier.height(8.dp))
+    Box {
+        OutlinedButton(onClick = { expanded = true }) {
+            Text("${selected.runtimeId} ${selected.runtimeVersion}", maxLines = 2)
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            catalog.entries.forEach { entry ->
+                DropdownMenuItem(
+                    text = { Text("${entry.runtimeId} ${entry.runtimeVersion}", maxLines = 2) },
+                    onClick = {
+                        selected = entry
+                        expanded = false
+                    },
+                )
+            }
+        }
+    }
+    Button(onClick = { onInstall(selected) }) {
+        Text(stringResource(R.string.download_catalog_runtime))
     }
 }
 

@@ -2,11 +2,14 @@ package io.github.megajava505.androidport.trust
 
 import io.github.megajava505.androidport.runtimeapi.RuntimeManifest
 import io.github.megajava505.androidport.runtimeapi.RuntimeManifestCodec
+import io.github.megajava505.androidport.runtimeapi.RuntimeCatalogEntry
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardOpenOption
+import java.security.MessageDigest
+import java.util.Locale
 import java.util.zip.ZipEntry
 import java.util.zip.ZipFile
 
@@ -21,14 +24,18 @@ class RuntimeArtifactPackageInstaller(
         require(maxManifestBytes > 0)
     }
 
-    fun install(packageInput: InputStream, stagingDirectory: Path): RuntimeArtifactInstallResult {
+    fun install(
+        packageInput: InputStream,
+        stagingDirectory: Path,
+        catalogEntry: RuntimeCatalogEntry? = null,
+    ): RuntimeArtifactInstallResult {
         val stagingRoot = stagingDirectory.toAbsolutePath().normalize()
         return try {
             Files.createDirectories(stagingRoot)
             val staged = Files.createTempFile(stagingRoot, "runtime-package-", ".aprt")
             try {
                 copyBounded(packageInput, staged, maxPackageBytes, "runtime package")
-                install(staged)
+                install(staged, catalogEntry)
             } finally {
                 deleteTemporaryFile(staged)
             }
@@ -39,12 +46,29 @@ class RuntimeArtifactPackageInstaller(
         }
     }
 
-    fun install(packagePath: Path): RuntimeArtifactInstallResult {
+    fun install(
+        packagePath: Path,
+        catalogEntry: RuntimeCatalogEntry? = null,
+    ): RuntimeArtifactInstallResult {
         val source = packagePath.toAbsolutePath().normalize()
         val size = runCatching { Files.size(source) }.getOrElse { error ->
             return invalid("runtime package cannot be read: ${error.message ?: "unknown error"}")
         }
         if (size > maxPackageBytes) return invalid("runtime package exceeds the configured size limit")
+        if (catalogEntry != null) {
+            if (catalogEntry.packageBytes !in 1..maxPackageBytes || !SHA256.matches(catalogEntry.packageSha256)) {
+                return invalid("runtime catalog package expectation is invalid")
+            }
+            if (size != catalogEntry.packageBytes) {
+                return invalid("runtime package size does not match the trusted catalog")
+            }
+            val actualHash = runCatching { sha256(source) }.getOrElse { error ->
+                return invalid("runtime package hash cannot be read: ${error.message ?: "unknown error"}")
+            }
+            if (!constantTimeHexEquals(catalogEntry.packageSha256, actualHash)) {
+                return invalid("runtime package SHA-256 does not match the trusted catalog")
+            }
+        }
 
         return try {
             ZipFile(source.toFile()).use { zip ->
@@ -70,6 +94,14 @@ class RuntimeArtifactPackageInstaller(
                         copyBounded(input, manifestPath, maxManifestBytes, "runtime manifest")
                     }
                     val manifest = RuntimeManifestCodec.read(manifestPath)
+                    val matchesCatalog = catalogEntry == null ||
+                        (
+                            manifest.runtimeId == catalogEntry.runtimeId &&
+                                manifest.runtimeVersion == catalogEntry.runtimeVersion
+                            )
+                    if (!matchesCatalog) {
+                        return invalid("runtime package identity does not match the trusted catalog")
+                    }
                     val artifactEntry = byName.getValue(ARTIFACT_ENTRY)
                     zip.getInputStream(artifactEntry).use { artifact -> installer.install(manifest, artifact) }
                 } finally {
@@ -106,6 +138,27 @@ class RuntimeArtifactPackageInstaller(
         TrustVerification(TrustDecision.INVALID_DOCUMENT, detail = detail),
     )
 
+    private fun sha256(path: Path): ByteArray {
+        val digest = MessageDigest.getInstance("SHA-256")
+        Files.newInputStream(path).buffered().use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (read > 0) digest.update(buffer, 0, read)
+            }
+        }
+        return digest.digest()
+    }
+
+    private fun constantTimeHexEquals(expectedHex: String, actual: ByteArray): Boolean {
+        val actualHex = actual.joinToString("") { byte -> "%02x".format(Locale.ROOT, byte) }
+        return MessageDigest.isEqual(
+            expectedHex.toByteArray(Charsets.US_ASCII),
+            actualHex.toByteArray(Charsets.US_ASCII),
+        )
+    }
+
     private fun deleteTemporaryFile(path: Path) {
         try {
             Files.deleteIfExists(path)
@@ -122,5 +175,6 @@ class RuntimeArtifactPackageInstaller(
         val REQUIRED_ENTRIES = setOf(MANIFEST_ENTRY, ARTIFACT_ENTRY)
         const val DEFAULT_MAX_PACKAGE_BYTES = 2L shl 30
         const val DEFAULT_MAX_MANIFEST_BYTES = 256L * 1024
+        val SHA256 = Regex("^[0-9a-f]{64}$")
     }
 }
