@@ -41,12 +41,27 @@ class RuntimeArtifactInstallerTest {
         assertEquals(TrustDecision.TRUSTED, first.verification.decision)
         assertFalse(first.replaced)
         assertContentEquals(firstArtifact, Files.readAllBytes(assertNotNull(first.artifactPath)))
+        assertEquals(TrustDecision.TRUSTED, installer.listInstalled().single().verification.decision)
 
         val replacement = "runtime-v1-rebuilt".toByteArray()
         val replacementManifest = signedManifest(replacement)
         val second = installer.install(replacementManifest, ByteArrayInputStream(replacement))
         assertTrue(second.replaced)
         assertContentEquals(replacement, Files.readAllBytes(assertNotNull(second.artifactPath)))
+        assertEquals(replacementManifest, installer.listInstalled().single().manifest)
+    }
+
+    @Test
+    fun `rechecks an installed artifact before listing it as trusted`() {
+        val root = Files.createTempDirectory("runtime-installer-")
+        val installer = RuntimeArtifactInstaller(root, verifier())
+        val artifact = "runtime-v1".toByteArray()
+        val installed = installer.install(signedManifest(artifact), ByteArrayInputStream(artifact))
+        Files.write(assertNotNull(installed.artifactPath), "tampered".toByteArray())
+
+        val record = installer.listInstalled().single()
+
+        assertEquals(TrustDecision.ARTIFACT_HASH_MISMATCH, record.verification.decision)
     }
 
     @Test

@@ -1,12 +1,14 @@
 package io.github.megajava505.androidport.trust
 
 import io.github.megajava505.androidport.runtimeapi.RuntimeManifest
+import io.github.megajava505.androidport.runtimeapi.RuntimeManifestCodec
 import io.github.megajava505.androidport.runtimeapi.RuntimeManifestValidator
 import java.io.IOException
 import java.io.InputStream
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.FileAlreadyExistsException
 import java.nio.file.Files
+import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
 import java.util.Comparator
@@ -16,6 +18,12 @@ data class RuntimeArtifactInstallResult(
     val verification: TrustVerification,
     val artifactPath: Path? = null,
     val replaced: Boolean = false,
+)
+
+data class InstalledRuntimeArtifact(
+    val manifest: RuntimeManifest,
+    val artifactPath: Path,
+    val verification: TrustVerification,
 )
 
 /** Stores only artifacts that passed manifest, hash and signature verification. */
@@ -71,6 +79,7 @@ class RuntimeArtifactInstaller(
 
             val verification = Files.newInputStream(stagedArtifact).use { verifier.verifyRuntime(manifest, it) }
             if (!verification.trusted) return RuntimeArtifactInstallResult(verification)
+            RuntimeManifestCodec.write(staging.resolve(MANIFEST_FILE), manifest)
 
             val target = runtimeRoot.resolve(manifest.runtimeVersion).normalize()
             check(target.startsWith(runtimeRoot) && target != runtimeRoot)
@@ -89,6 +98,43 @@ class RuntimeArtifactInstaller(
             if (Files.exists(staging)) deleteTree(staging, runtimeRoot)
             deleteIfEmpty(runtimeRoot)
         }
+    }
+
+    fun listInstalled(): List<InstalledRuntimeArtifact> {
+        val installed = mutableListOf<InstalledRuntimeArtifact>()
+        Files.list(root).use { runtimeDirectories ->
+            runtimeDirectories
+                .filter(::isRegularDirectory)
+                .filter { !it.fileName.toString().startsWith('.') }
+                .forEach { runtimeDirectory ->
+                    Files.list(runtimeDirectory).use { versionDirectories ->
+                        versionDirectories
+                            .filter(::isRegularDirectory)
+                            .filter { !it.fileName.toString().startsWith('.') }
+                            .forEach version@{ versionDirectory ->
+                                val manifestPath = versionDirectory.resolve(MANIFEST_FILE)
+                                val artifactPath = versionDirectory.resolve(ARTIFACT_FILE)
+                                if (!isRegularFile(manifestPath) || !isRegularFile(artifactPath)) return@version
+                                val manifest = runCatching { RuntimeManifestCodec.read(manifestPath) }.getOrNull()
+                                    ?: return@version
+                                if (
+                                    manifest.runtimeId != runtimeDirectory.fileName.toString() ||
+                                    manifest.runtimeVersion != versionDirectory.fileName.toString()
+                                ) {
+                                    return@version
+                                }
+                                val verification = Files.newInputStream(artifactPath).use {
+                                    verifier.verifyRuntime(manifest, it)
+                                }
+                                installed += InstalledRuntimeArtifact(manifest, artifactPath, verification)
+                            }
+                    }
+                }
+        }
+        return installed.sortedWith(
+            compareBy<InstalledRuntimeArtifact> { it.manifest.runtimeId }
+                .thenBy { it.manifest.runtimeVersion },
+        )
     }
 
     private fun copyBounded(input: InputStream, target: Path) {
@@ -148,8 +194,15 @@ class RuntimeArtifactInstaller(
         if (empty) Files.deleteIfExists(directory)
     }
 
+    private fun isRegularDirectory(path: Path): Boolean =
+        Files.isDirectory(path, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(path)
+
+    private fun isRegularFile(path: Path): Boolean =
+        Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS) && !Files.isSymbolicLink(path)
+
     private companion object {
         const val ARTIFACT_FILE = "artifact.bin"
+        const val MANIFEST_FILE = "manifest-v1.bin"
         const val DEFAULT_MAX_ARTIFACT_BYTES = 2L shl 30
         const val MAX_COMPONENT_LENGTH = 128
         val ID = Regex("^[a-z0-9]+(?:[._-][a-z0-9]+)*$")
