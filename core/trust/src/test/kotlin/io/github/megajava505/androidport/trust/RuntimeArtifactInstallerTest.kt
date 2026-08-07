@@ -9,6 +9,7 @@ import io.github.megajava505.androidport.runtimeapi.RuntimeAbi
 import io.github.megajava505.androidport.runtimeapi.RuntimeCapability
 import io.github.megajava505.androidport.runtimeapi.RuntimeKind
 import io.github.megajava505.androidport.runtimeapi.RuntimeManifest
+import io.github.megajava505.androidport.runtimeapi.RuntimeManifestCodec
 import java.io.ByteArrayInputStream
 import java.nio.file.Files
 import java.security.KeyPairGenerator
@@ -17,6 +18,8 @@ import java.security.Signature
 import java.security.spec.ECGenParameterSpec
 import java.util.Base64
 import java.util.Locale
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -82,6 +85,49 @@ class RuntimeArtifactInstallerTest {
         assertEquals(0L, Files.list(root).use { it.count() })
     }
 
+    @Test
+    fun `installs a trusted two-entry runtime package`() {
+        val root = Files.createTempDirectory("runtime-package-")
+        val installer = RuntimeArtifactInstaller(root.resolve("installed"), verifier())
+        val artifact = "runtime-package".toByteArray()
+        val manifest = signedManifest(artifact)
+        val packagePath = root.resolve("runtime.aprt")
+        writePackage(packagePath, manifest, artifact)
+
+        val result = RuntimeArtifactPackageInstaller(installer).install(packagePath)
+
+        assertEquals(TrustDecision.TRUSTED, result.verification.decision)
+        assertContentEquals(artifact, Files.readAllBytes(assertNotNull(result.artifactPath)))
+    }
+
+    @Test
+    fun `rejects extra package entries before touching the installer`() {
+        val root = Files.createTempDirectory("runtime-package-")
+        val installer = RuntimeArtifactInstaller(root.resolve("installed"), verifier())
+        val artifact = "runtime-package".toByteArray()
+        val packagePath = root.resolve("runtime.aprt")
+        writePackage(packagePath, signedManifest(artifact), artifact, "unexpected.bin" to "nope".toByteArray())
+
+        val result = RuntimeArtifactPackageInstaller(installer).install(packagePath)
+
+        assertEquals(TrustDecision.INVALID_DOCUMENT, result.verification.decision)
+        assertEquals(0L, Files.list(root.resolve("installed")).use { it.count() })
+    }
+
+    @Test
+    fun `bounds the manifest entry before decoding it`() {
+        val root = Files.createTempDirectory("runtime-package-")
+        val installer = RuntimeArtifactInstaller(root.resolve("installed"), verifier())
+        val artifact = "runtime-package".toByteArray()
+        val packagePath = root.resolve("runtime.aprt")
+        writePackage(packagePath, signedManifest(artifact), artifact)
+
+        val result = RuntimeArtifactPackageInstaller(installer, maxManifestBytes = 1).install(packagePath)
+
+        assertEquals(TrustDecision.INVALID_DOCUMENT, result.verification.decision)
+        assertEquals(0L, Files.list(root.resolve("installed")).use { it.count() })
+    }
+
     private fun verifier(): SignedManifestVerifier {
         val key = TrustedSigningKey(
             keyId = KEY_ID,
@@ -125,6 +171,33 @@ class RuntimeArtifactInstallerTest {
     private fun sha256(value: ByteArray): String = MessageDigest.getInstance("SHA-256")
         .digest(value)
         .joinToString("") { byte -> "%02x".format(Locale.ROOT, byte) }
+
+    private fun writePackage(
+        packagePath: java.nio.file.Path,
+        manifest: RuntimeManifest,
+        artifact: ByteArray,
+        vararg extras: Pair<String, ByteArray>,
+    ) {
+        val manifestPath = Files.createTempFile("runtime-manifest-test-", ".bin")
+        try {
+            RuntimeManifestCodec.write(manifestPath, manifest)
+            ZipOutputStream(Files.newOutputStream(packagePath)).use { zip ->
+                zip.putNextEntry(ZipEntry("manifest-v1.bin"))
+                zip.write(Files.readAllBytes(manifestPath))
+                zip.closeEntry()
+                zip.putNextEntry(ZipEntry("artifact.bin"))
+                zip.write(artifact)
+                zip.closeEntry()
+                extras.forEach { (name, bytes) ->
+                    zip.putNextEntry(ZipEntry(name))
+                    zip.write(bytes)
+                    zip.closeEntry()
+                }
+            }
+        } finally {
+            Files.deleteIfExists(manifestPath)
+        }
+    }
 
     private companion object {
         const val KEY_ID = "release-2026"

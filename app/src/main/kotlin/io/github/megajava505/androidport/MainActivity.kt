@@ -31,6 +31,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -60,6 +61,7 @@ private fun ImportSourceKind.importMode(): ImportMode = when (this) {
 class MainActivity : ComponentActivity() {
     private val library = mutableStateListOf<ImportedGame>()
     private val preparedGameIds = mutableStateListOf<String>()
+    private val lastWebSessions = mutableStateMapOf<String, WebRuntimeSessionSummary>()
     private val scanExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private lateinit var indexer: AndroidGameIndexer
     private lateinit var store: GameLibraryStore
@@ -75,11 +77,13 @@ class MainActivity : ComponentActivity() {
         loveGamePackager = LoveGamePackager(applicationContext)
         library += store.load()
         preparedGameIds += library.filter { managedGameStore.find(it) != null }.map(ImportedGame::id)
+        refreshWebSessions()
         setContent {
             AndroidPortTheme {
                 LibraryScreen(
                     games = library,
                     preparedGameIds = preparedGameIds,
+                    lastWebSessions = lastWebSessions,
                     status = status,
                     onFolder = { import(it, ImportMode.FOLDER) },
                     onArchive = { import(it, ImportMode.ARCHIVE) },
@@ -157,6 +161,20 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::store.isInitialized) refreshWebSessions()
+    }
+
+    private fun refreshWebSessions() {
+        lastWebSessions.clear()
+        library.forEach { game ->
+            WebRuntimeSessionJournal.readLatest(applicationContext, game.id)?.let { summary ->
+                lastWebSessions[game.id] = summary
+            }
+        }
+    }
+
     private fun launchExternalLove(game: ImportedGame) {
         if (!LoveExternalRuntime.isInstalled(this)) {
             status = getString(R.string.love_runtime_missing)
@@ -210,6 +228,7 @@ class MainActivity : ComponentActivity() {
 private fun LibraryScreen(
     games: List<ImportedGame>,
     preparedGameIds: List<String>,
+    lastWebSessions: Map<String, WebRuntimeSessionSummary>,
     status: String?,
     onFolder: (Uri) -> Unit,
     onArchive: (Uri) -> Unit,
@@ -294,6 +313,7 @@ private fun LibraryScreen(
                     GameCard(
                         game = game,
                         prepared = game.id in preparedGameIds,
+                        lastWebSession = lastWebSessions[game.id],
                         onPrepare = { onPrepare(game) },
                         onRescan = { onRescan(game) },
                         onLoveLaunch = { onLoveLaunch(game) },
@@ -324,6 +344,7 @@ private fun EmptyLibraryCard() {
 private fun GameCard(
     game: ImportedGame,
     prepared: Boolean,
+    lastWebSession: WebRuntimeSessionSummary?,
     onPrepare: () -> Unit,
     onRescan: () -> Unit,
     onLoveLaunch: () -> Unit,
@@ -370,6 +391,20 @@ private fun GameCard(
             } else {
                 Button(onClick = onPrepare) {
                     Text(stringResource(R.string.prepare_locally))
+                }
+            }
+            lastWebSession?.let { session ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    stringResource(
+                        R.string.last_web_session,
+                        session.state.name.lowercase().replaceFirstChar(Char::uppercaseChar),
+                        session.diagnosticCount,
+                    ),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                session.failureCode?.let { code ->
+                    Text(stringResource(R.string.last_web_failure, code), color = MaterialTheme.colorScheme.error)
                 }
             }
             if (LoveExternalRuntime.isInstalled(localContext) && detection.engine == EngineKind.LOVE) {

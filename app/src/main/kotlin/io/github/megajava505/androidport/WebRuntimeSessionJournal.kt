@@ -9,6 +9,13 @@ import org.json.JSONObject
 import java.io.File
 import java.util.UUID
 
+internal data class WebRuntimeSessionSummary(
+    val state: RuntimeSessionState,
+    val failureCode: String?,
+    val diagnosticCount: Int,
+    val updatedAtEpochMillis: Long,
+)
+
 internal class WebRuntimeSessionJournal(
     context: Context,
     private val gameId: String,
@@ -97,12 +104,37 @@ internal class WebRuntimeSessionJournal(
         }
     }
 
-    private companion object {
-        const val SESSION_DIRECTORY = "runtime-sessions"
-        const val SCHEMA_VERSION = 1
-        const val MAX_DIAGNOSTICS = 10_000
-        const val MAX_CODE_LENGTH = 128
-        val ID = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
-        val BUILD_ID = Regex("^[0-9a-f]{64}$")
+    companion object {
+        private const val SESSION_DIRECTORY = "runtime-sessions"
+        private const val SCHEMA_VERSION = 1
+        private const val MAX_DIAGNOSTICS = 10_000
+        private const val MAX_CODE_LENGTH = 128
+        private val ID = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+        private val BUILD_ID = Regex("^[0-9a-f]{64}$")
+
+        internal fun readLatest(context: Context, gameId: String): WebRuntimeSessionSummary? {
+            if (!ID.matches(gameId)) return null
+            val file = AtomicFile(File(context.filesDir, "$SESSION_DIRECTORY/$gameId.json"))
+            if (!file.baseFile.isFile || file.baseFile.length() !in 1..MAX_REPORT_BYTES) return null
+            return runCatching {
+                val json = JSONObject(file.openRead().bufferedReader().use { it.readText() })
+                if (json.optInt("schemaVersion") != SCHEMA_VERSION || json.optString("gameId") != gameId) {
+                    return null
+                }
+                val state = RuntimeSessionState.entries.firstOrNull { it.name == json.optString("state") }
+                    ?: return null
+                val count = json.optInt("diagnosticCount", -1)
+                val updated = json.optLong("updatedAtEpochMillis", -1)
+                if (count !in 0..MAX_DIAGNOSTICS || updated < 0) return null
+                WebRuntimeSessionSummary(
+                    state = state,
+                    failureCode = json.optString("failureCode").takeIf(String::isNotBlank),
+                    diagnosticCount = count,
+                    updatedAtEpochMillis = updated,
+                )
+            }.getOrNull()
+        }
+
+        private const val MAX_REPORT_BYTES = 64L * 1024
     }
 }

@@ -30,4 +30,6 @@
     <string name="web_runtime_renderer_failed">Процесс WebView остановился. Игровой код не был допущен в процесс лаунчера.</string>
     <string name="preparing_love">&#x41F;&#x43E;&#x434;&#x433;&#x43E;&#x442;&#x43E;&#x432;&#x43A;&#x430; %1$s &#x434;&#x43B;&#x44F; LOVE&#8230;</string>
     <string name="love_package_failed">&#x41D;&#x435; &#x443;&#x434;&#x430;&#x43B;&#x43E;&#x441;&#x44C; &#x43F;&#x43E;&#x434;&#x433;&#x43E;&#x442;&#x43E;&#x432;&#x438;&#x442;&#x44C; %1$s &#x434;&#x43B;&#x44F; LOVE: %2$s</string>
+    <string name="last_web_session">&#x41F;&#x43E;&#x441;&#x43B;&#x435;&#x434;&#x43D;&#x438;&#x439; Web-&#x437;&#x430;&#x43F;&#x443;&#x441;&#x43A;: %1$s, &#x434;&#x438;&#x430;&#x433;&#x43D;&#x43E;&#x441;&#x442;&#x438;&#x43A;&#x430;: %2$d</string>
+    <string name="last_web_failure">&#x41E;&#x448;&#x438;&#x431;&#x43A;&#x430;: %1$s</string>
 </resources>
