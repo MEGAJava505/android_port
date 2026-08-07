@@ -6,4 +6,4 @@ Catalogs are validated before they are parsed into application state. The valida
 
 `core:trust` signs the canonical catalog payload with the same ECDSA P-256 policy used by runtime manifests. Verification also rejects expired catalogs. The release trust root remains deliberately empty until a project-controlled public key is selected and documented; an unknown or unsigned catalog must never trigger a download or installation.
 
-The catalog layer does not perform network access or install artifacts yet. The Android updater will later download a selected package into bounded staging, verify its digest and runtime manifest, and expose transactional update/rollback controls.
+The Android app can import a catalog through SAF. It decodes the bounded payload, verifies the signature and expiry, and atomically stores only a trusted catalog. The catalog layer does not perform network access or install artifacts yet. The updater will later download a selected package into bounded staging, verify its digest and runtime manifest, and expose transactional update/rollback controls.

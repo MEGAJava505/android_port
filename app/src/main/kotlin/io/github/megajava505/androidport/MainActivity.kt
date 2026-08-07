@@ -51,6 +51,7 @@ import io.github.megajava505.androidport.detection.FingerprintComputer
 import io.github.megajava505.androidport.trust.InstalledRuntimeArtifact
 import io.github.megajava505.androidport.runtimeapi.InstalledRuntime
 import io.github.megajava505.androidport.runtimeapi.RuntimeAbi
+import io.github.megajava505.androidport.runtimeapi.RuntimeCatalog
 import io.github.megajava505.androidport.runtimeapi.RuntimeDeviceProfile
 import io.github.megajava505.androidport.runtimeapi.RuntimeRoutePlan
 import io.github.megajava505.androidport.runtimeapi.RuntimeRoutePlanner
@@ -79,12 +80,14 @@ class MainActivity : ComponentActivity() {
     private val installedRuntimes = mutableStateListOf<InstalledRuntimeArtifact>()
     private val runtimeRoutes = mutableStateMapOf<String, RuntimeRoutePlan>()
     private val preferredRuntimeIds = mutableStateMapOf<String, String>()
+    private var installedCatalog by mutableStateOf<RuntimeCatalog?>(null)
     private val scanExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private lateinit var indexer: AndroidGameIndexer
     private lateinit var store: GameLibraryStore
     private lateinit var managedGameStore: ManagedGameStore
     private lateinit var loveGamePackager: LoveGamePackager
     private lateinit var runtimePackageManager: RuntimePackageManager
+    private lateinit var runtimeCatalogManager: RuntimeCatalogManager
     private lateinit var runtimeProfileStore: RuntimeProfileStore
     private var status by mutableStateOf<String?>(null)
 
@@ -95,18 +98,21 @@ class MainActivity : ComponentActivity() {
         managedGameStore = ManagedGameStore(applicationContext)
         loveGamePackager = LoveGamePackager(applicationContext)
         runtimePackageManager = RuntimePackageManager(applicationContext)
+        runtimeCatalogManager = RuntimeCatalogManager(applicationContext)
         runtimeProfileStore = RuntimeProfileStore(applicationContext)
         library += store.load()
         preferredRuntimeIds.putAll(runtimeProfileStore.load())
         preparedGameIds += library.filter { managedGameStore.find(it) != null }.map(ImportedGame::id)
         refreshRuntimeRoutes()
         refreshWebSessions()
+        installedCatalog = runtimeCatalogManager.readVerified()
         setContent {
             AndroidPortTheme {
                 LibraryScreen(
                     games = library,
                     preparedGameIds = preparedGameIds,
                     installedRuntimes = installedRuntimes,
+                    installedCatalog = installedCatalog,
                     trustedReleaseKeysConfigured = runtimePackageManager.hasTrustedReleaseKeys,
                     runtimeRoutes = runtimeRoutes,
                     preferredRuntimeIds = preferredRuntimeIds,
@@ -119,6 +125,7 @@ class MainActivity : ComponentActivity() {
                     onRescan = { game -> import(game.sourceUri, game.sourceKind.importMode()) },
                     onLoveLaunch = ::launchExternalLove,
                     onRuntimePackage = ::installRuntimePackage,
+                    onRuntimeCatalog = ::installRuntimeCatalog,
                     onPreferredRuntime = ::setPreferredRuntime,
                     onExportWebSave = ::exportWebSave,
                     onImportWebSave = ::importWebSave,
@@ -205,6 +212,7 @@ class MainActivity : ComponentActivity() {
         if (::store.isInitialized) {
             refreshWebSessions()
             refreshInstalledRuntimes()
+            refreshRuntimeCatalog()
         }
     }
 
@@ -222,6 +230,14 @@ class MainActivity : ComponentActivity() {
         installedRuntimes.clear()
         installedRuntimes += verified
         refreshRuntimeRoutes()
+    }
+
+    private fun refreshRuntimeCatalog() {
+        if (!::runtimeCatalogManager.isInitialized || scanExecutor.isShutdown) return
+        scanExecutor.execute {
+            val catalog = runtimeCatalogManager.readVerified()
+            runOnUiThread { installedCatalog = catalog }
+        }
     }
 
     private fun refreshRuntimeRoutes() {
@@ -364,6 +380,38 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun installRuntimeCatalog(uri: Uri) {
+        status = getString(R.string.installing_runtime_catalog)
+        scanExecutor.execute {
+            runCatching { runtimeCatalogManager.install(contentResolver, uri) }
+                .onSuccess { report ->
+                    runOnUiThread {
+                        if (report.verification.trusted) installedCatalog = report.catalog
+                        status = if (report.verification.trusted && report.catalog != null) {
+                            getString(
+                                R.string.runtime_catalog_installed,
+                                report.catalog.entries.size,
+                            )
+                        } else {
+                            getString(
+                                R.string.runtime_catalog_rejected,
+                                report.verification.decision.name,
+                                report.verification.detail,
+                            )
+                        }
+                    }
+                }
+                .onFailure { error ->
+                    runOnUiThread {
+                        status = getString(
+                            R.string.runtime_catalog_failed,
+                            error.message ?: error.javaClass.simpleName,
+                        )
+                    }
+                }
+        }
+    }
+
     private fun refreshWebSessions() {
         lastWebSessions.clear()
         library.forEach { game ->
@@ -427,6 +475,7 @@ private fun LibraryScreen(
     games: List<ImportedGame>,
     preparedGameIds: List<String>,
     installedRuntimes: List<InstalledRuntimeArtifact>,
+    installedCatalog: RuntimeCatalog?,
     trustedReleaseKeysConfigured: Boolean,
     runtimeRoutes: Map<String, RuntimeRoutePlan>,
     preferredRuntimeIds: Map<String, String>,
@@ -439,6 +488,7 @@ private fun LibraryScreen(
     onRescan: (ImportedGame) -> Unit,
     onLoveLaunch: (ImportedGame) -> Unit,
     onRuntimePackage: (Uri) -> Unit,
+    onRuntimeCatalog: (Uri) -> Unit,
     onPreferredRuntime: (ImportedGame, String?) -> Unit,
     onExportWebSave: (ImportedGame, Uri) -> Unit,
     onImportWebSave: (ImportedGame, Uri) -> Unit,
@@ -456,6 +506,9 @@ private fun LibraryScreen(
     }
     val runtimePackagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         uri?.let(onRuntimePackage)
+    }
+    val runtimeCatalogPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let(onRuntimeCatalog)
     }
     var pendingSaveExport by remember { mutableStateOf<ImportedGame?>(null) }
     var pendingSaveImport by remember { mutableStateOf<ImportedGame?>(null) }
@@ -531,10 +584,16 @@ private fun LibraryScreen(
                 Spacer(Modifier.height(18.dp))
                 RuntimePackagesPanel(
                     installedRuntimes = installedRuntimes,
+                    installedCatalog = installedCatalog,
                     trustedReleaseKeysConfigured = trustedReleaseKeysConfigured,
                     onInstall = {
                         runtimePackagePicker.launch(
                             arrayOf("application/zip", "application/octet-stream"),
+                        )
+                    },
+                    onCatalog = {
+                        runtimeCatalogPicker.launch(
+                            arrayOf("application/octet-stream", "application/x-android-port-catalog"),
                         )
                     },
                 )
@@ -585,8 +644,10 @@ private fun LibraryScreen(
 @Composable
 private fun RuntimePackagesPanel(
     installedRuntimes: List<InstalledRuntimeArtifact>,
+    installedCatalog: RuntimeCatalog?,
     trustedReleaseKeysConfigured: Boolean,
     onInstall: () -> Unit,
+    onCatalog: () -> Unit,
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -613,6 +674,17 @@ private fun RuntimePackagesPanel(
             Spacer(Modifier.height(10.dp))
             Button(onClick = onInstall) {
                 Text(stringResource(R.string.install_runtime_package))
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onCatalog) {
+                Text(stringResource(R.string.import_runtime_catalog))
+            }
+            installedCatalog?.let { catalog ->
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    stringResource(R.string.runtime_catalog_loaded, catalog.entries.size),
+                    color = MaterialTheme.colorScheme.primary,
+                )
             }
             if (installedRuntimes.isNotEmpty()) {
                 Spacer(Modifier.height(10.dp))

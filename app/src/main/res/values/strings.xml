@@ -37,6 +37,12 @@
     <string name="runtime_packages_trust_missing">No trusted release keys are configured. Packages remain rejected until a project-controlled key is pinned.</string>
     <string name="runtime_packages_trust_configured">Packages are checked against the pinned release keys before installation.</string>
     <string name="install_runtime_package">Install runtime package</string>
+    <string name="import_runtime_catalog">Import signed runtime catalog</string>
+    <string name="runtime_catalog_loaded">Verified catalog loaded: %1$d runtime entries</string>
+    <string name="installing_runtime_catalog">Checking runtime catalog&#8230;</string>
+    <string name="runtime_catalog_installed">Installed verified catalog with %1$d runtime entries</string>
+    <string name="runtime_catalog_rejected">Runtime catalog rejected (%1$s): %2$s</string>
+    <string name="runtime_catalog_failed">Could not read runtime catalog: %1$s</string>
     <string name="installed_runtimes">Verified installed runtimes</string>
     <string name="installed_runtime">%1$s %2$s</string>
     <string name="no_verified_runtimes">No verified runtimes installed</string>
