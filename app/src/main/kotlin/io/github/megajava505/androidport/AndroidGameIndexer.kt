@@ -22,6 +22,7 @@ import io.github.megajava505.androidport.detection.PeAnalyzer
 import io.github.megajava505.androidport.detection.SafeRelativePath
 import io.github.megajava505.androidport.detection.RuntimeCandidate
 import io.github.megajava505.androidport.detection.RenPyVersionProbe
+import io.github.megajava505.androidport.detection.RpgMakerRuntimeProbe
 import io.github.megajava505.androidport.detection.WebRuntimeDecision
 import io.github.megajava505.androidport.detection.WebRuntimeProbe
 import java.io.File
@@ -165,20 +166,40 @@ class AndroidGameIndexer(
         reader: GameContentReader,
     ): ImportedGame {
         val detected = detector.detect(index)
-        val versioned = if (detected.primary.engine == EngineKind.RENPY) {
-            val assessment = RenPyVersionProbe.assess(index, reader)
-            detected.copy(
-                primary = detected.primary.copy(
-                    evidence = detected.primary.evidence + listOfNotNull(assessment.evidence()),
-                    runtimeCandidates = listOf(assessment.runtimeCandidate()) +
-                        detected.primary.runtimeCandidates.filterNot {
-                            it.runtimeId == "renpy-compatible"
+        val versioned = when (detected.primary.engine) {
+            EngineKind.RENPY -> {
+                val assessment = RenPyVersionProbe.assess(index, reader)
+                detected.copy(
+                    primary = detected.primary.copy(
+                        evidence = detected.primary.evidence + listOfNotNull(assessment.evidence()),
+                        runtimeCandidates = listOf(assessment.runtimeCandidate()) +
+                            detected.primary.runtimeCandidates.filterNot {
+                                it.runtimeId == "renpy-compatible"
+                            },
+                    ),
+                    indexWarnings = detected.indexWarnings + assessment.warnings,
+                )
+            }
+
+            EngineKind.RPG_MAKER_2000_2003,
+            EngineKind.RPG_MAKER_XP,
+            EngineKind.RPG_MAKER_VX,
+            EngineKind.RPG_MAKER_VX_ACE,
+            -> {
+                val assessment = RpgMakerRuntimeProbe.assess(index, detected.primary.engine, reader)
+                val candidate = assessment.runtimeCandidate()
+                detected.copy(
+                    primary = detected.primary.copy(
+                        evidence = detected.primary.evidence + listOfNotNull(assessment.evidence()),
+                        runtimeCandidates = listOf(candidate) + detected.primary.runtimeCandidates.filterNot {
+                            it.runtimeId == candidate.runtimeId
                         },
-                ),
-                indexWarnings = detected.indexWarnings + assessment.warnings,
-            )
-        } else {
-            detected
+                    ),
+                    indexWarnings = detected.indexWarnings + assessment.warnings,
+                )
+            }
+
+            else -> detected
         }
         val webAssessment = WebRuntimeProbe.assess(
             index = index,

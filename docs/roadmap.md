@@ -34,9 +34,9 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 ## 3. Specialized runtimes
 
 - [ ] Isolated HTML5 / RPG Maker MV/MZ runner (offline launch, RPG Maker input, session diagnostics and bounded Web storage snapshot implemented; device validation and user export/restore UI pending).
-- [ ] LÖVE and EasyRPG modules as modularity proofs (external LÖVE handoff now packages prepared folders/archives; EasyRPG's Android app exposes no external game-file intent, so bundled/native integration remains pending).
+- [ ] LÖVE and EasyRPG modules as modularity proofs (external LÖVE handoff now packages prepared folders/archives; bounded RPG Maker RTP diagnostics are implemented, while EasyRPG's Android app exposes no external game-file intent and bundled/native integration remains pending).
 - [ ] Versioned Ren'Py runtime channels (bounded metadata probe selects a concrete major-version candidate without bundling Ren'Py; channel packages and launch adapter remain pending).
-- [ ] MKXP runtime for RPG Maker XP/VX/VX Ace.
+- [ ] MKXP runtime for RPG Maker XP/VX/VX Ace (bounded `Game.ini`/RGSS library and RTP diagnostics are implemented; native module remains pending).
 - [ ] Later: Ruffle, KiriKiri and compatible Godot runners.
 
 ## 4. Windows fallback
