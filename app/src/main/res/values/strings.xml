@@ -25,6 +25,10 @@
     <string name="web_save_imported">Imported saves for %1$s</string>
     <string name="web_save_export_failed">No valid Web save is available for %1$s</string>
     <string name="web_save_import_failed">The selected save does not match %1$s or its current build</string>
+    <string name="export_compatibility_report">Export compatibility report</string>
+    <string name="exporting_compatibility_report">Exporting compatibility report for %1$s&#8230;</string>
+    <string name="compatibility_report_exported">Exported compatibility report for %1$s</string>
+    <string name="compatibility_report_export_failed">Could not export compatibility report for %1$s</string>
     <string name="files_indexed">Indexed files: %1$d</string>
     <string name="scan_warnings">Warnings: %1$d</string>
     <string name="last_web_session">Last Web run: %1$s, diagnostics: %2$d</string>

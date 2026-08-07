@@ -122,6 +122,7 @@ class MainActivity : ComponentActivity() {
                     onPreferredRuntime = ::setPreferredRuntime,
                     onExportWebSave = ::exportWebSave,
                     onImportWebSave = ::importWebSave,
+                    onExportCompatibilityReport = ::exportCompatibilityReport,
                     onLaunch = { game -> WebRuntimeActivity.intent(this, game)?.let(::startActivity) },
                 )
             }
@@ -298,6 +299,36 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun exportCompatibilityReport(game: ImportedGame, uri: Uri) {
+        status = getString(R.string.exporting_compatibility_report, game.title)
+        val route = runtimeRoutes[game.id]
+        val session = lastWebSessions[game.id]
+        val device = currentRuntimeDeviceProfile()
+        val runtimes = installedRuntimes.toList()
+        scanExecutor.execute {
+            val exported = runCatching {
+                contentResolver.openOutputStream(uri, "wt")?.use { output ->
+                    CompatibilityReportWriter.write(
+                        output = output,
+                        appVersion = BuildConfig.VERSION_NAME,
+                        game = game,
+                        route = route,
+                        session = session,
+                        device = device,
+                        installedRuntimes = runtimes,
+                    )
+                } != null
+            }.getOrDefault(false)
+            runOnUiThread {
+                status = if (exported) {
+                    getString(R.string.compatibility_report_exported, game.title)
+                } else {
+                    getString(R.string.compatibility_report_export_failed, game.title)
+                }
+            }
+        }
+    }
+
     private fun installRuntimePackage(uri: Uri) {
         status = getString(R.string.installing_runtime_package)
         scanExecutor.execute {
@@ -411,6 +442,7 @@ private fun LibraryScreen(
     onPreferredRuntime: (ImportedGame, String?) -> Unit,
     onExportWebSave: (ImportedGame, Uri) -> Unit,
     onImportWebSave: (ImportedGame, Uri) -> Unit,
+    onExportCompatibilityReport: (ImportedGame, Uri) -> Unit,
     onLaunch: (ImportedGame) -> Unit,
 ) {
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -438,6 +470,14 @@ private fun LibraryScreen(
         val game = pendingSaveImport
         pendingSaveImport = null
         if (game != null && uri != null) onImportWebSave(game, uri)
+    }
+    var pendingReportExport by remember { mutableStateOf<ImportedGame?>(null) }
+    val reportExportPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json"),
+    ) { uri ->
+        val game = pendingReportExport
+        pendingReportExport = null
+        if (game != null && uri != null) onExportCompatibilityReport(game, uri)
     }
 
     Surface(modifier = Modifier.fillMaxSize()) {
@@ -529,6 +569,10 @@ private fun LibraryScreen(
                         onImportWebSave = {
                             pendingSaveImport = game
                             saveImportPicker.launch(arrayOf("application/octet-stream"))
+                        },
+                        onExportCompatibilityReport = {
+                            pendingReportExport = game
+                            reportExportPicker.launch(game.safeDocumentName() + ".compatibility.json")
                         },
                         onLaunch = { onLaunch(game) },
                     )
@@ -622,6 +666,7 @@ private fun GameCard(
     onPreferredRuntime: (String?) -> Unit,
     onExportWebSave: () -> Unit,
     onImportWebSave: () -> Unit,
+    onExportCompatibilityReport: () -> Unit,
     onLaunch: () -> Unit,
 ) {
     val detection = game.detection.primary
@@ -703,6 +748,10 @@ private fun GameCard(
                 Button(onClick = onPrepare) {
                     Text(stringResource(R.string.prepare_locally))
                 }
+            }
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = onExportCompatibilityReport) {
+                Text(stringResource(R.string.export_compatibility_report))
             }
             lastWebSession?.let { session ->
                 Spacer(Modifier.height(8.dp))
