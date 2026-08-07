@@ -1,6 +1,7 @@
 package io.github.megajava505.androidport
 
 import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -33,6 +34,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,6 +84,7 @@ class MainActivity : ComponentActivity() {
                     onFile = { import(it, ImportMode.FILE) },
                     onPrepare = ::prepare,
                     onRescan = { game -> import(game.sourceUri, game.sourceKind.importMode()) },
+                    onLoveLaunch = ::launchExternalLove,
                     onLaunch = { game -> WebRuntimeActivity.intent(this, game)?.let(::startActivity) },
                 )
             }
@@ -151,6 +154,19 @@ class MainActivity : ComponentActivity() {
                 }
         }
     }
+
+    private fun launchExternalLove(game: ImportedGame) {
+        val intent = LoveExternalRuntime.intent(this, game)
+        if (intent == null) {
+            status = getString(R.string.love_runtime_missing)
+            return
+        }
+        try {
+            startActivity(Intent.createChooser(intent, getString(R.string.choose_love_runtime)))
+        } catch (_: ActivityNotFoundException) {
+            status = getString(R.string.love_runtime_missing)
+        }
+    }
 }
 
 @Composable
@@ -163,6 +179,7 @@ private fun LibraryScreen(
     onFile: (Uri) -> Unit,
     onPrepare: (ImportedGame) -> Unit,
     onRescan: (ImportedGame) -> Unit,
+    onLoveLaunch: (ImportedGame) -> Unit,
     onLaunch: (ImportedGame) -> Unit,
 ) {
     val folderPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -242,6 +259,7 @@ private fun LibraryScreen(
                         prepared = game.id in preparedGameIds,
                         onPrepare = { onPrepare(game) },
                         onRescan = { onRescan(game) },
+                        onLoveLaunch = { onLoveLaunch(game) },
                         onLaunch = { onLaunch(game) },
                     )
                 }
@@ -271,9 +289,11 @@ private fun GameCard(
     prepared: Boolean,
     onPrepare: () -> Unit,
     onRescan: () -> Unit,
+    onLoveLaunch: () -> Unit,
     onLaunch: () -> Unit,
 ) {
     val detection = game.detection.primary
+    val localContext = LocalContext.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
@@ -313,6 +333,12 @@ private fun GameCard(
             } else {
                 Button(onClick = onPrepare) {
                     Text(stringResource(R.string.prepare_locally))
+                }
+            }
+            if (LoveExternalRuntime.intent(localContext, game) != null) {
+                Spacer(Modifier.height(8.dp))
+                OutlinedButton(onClick = onLoveLaunch) {
+                    Text(stringResource(R.string.run_external_love))
                 }
             }
             Spacer(Modifier.height(8.dp))

@@ -66,3 +66,12 @@ license = "Apache-2.0"
 modifications = "none"
 build_scripts = "Transitive Gradle dependency of Commons Compress"
 notices = "Bundled transitively in the Android runtime classpath"
+
+[[component]]
+name = "LÖVE Android external runtime"
+version = "12.0-compatible"
+source = "https://github.com/love2d/love-android"
+license = "zlib and bundled third-party notices"
+modifications = "none; the launcher only sends a user-owned .love file"
+build_scripts = "Not built or bundled in this repository"
+notices = "The user installs the official runtime separately; no runtime APK is redistributed"

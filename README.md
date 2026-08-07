@@ -17,6 +17,7 @@ The repository currently contains the first vertical slice:
 - passive PE metadata parsing and versioned fingerprints from structure plus selected file hashes;
 - validated runtime manifest and compatibility recipe schemas v1;
 - an initial offline, per-game-profile WebView runner for HTML5 and RPG Maker MV/MZ;
+- an optional external LÖVE handoff for user-owned `.love` files when `org.love2d.android` is installed;
 - JVM unit tests using synthetic game structures only.
 
 Device validation of the Web runner, input overlays, save management and Wine integration are planned next. See [deep-research-report.md](deep-research-report.md) for the full research and implementation plan.

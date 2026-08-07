@@ -18,6 +18,9 @@
     <string name="prepare_failed">Could not prepare %1$s: %2$s</string>
     <string name="prepare_locally">Prepare local copy</string>
     <string name="rescan_source">Rescan source</string>
+    <string name="run_external_love">Open in installed LÖVE</string>
+    <string name="choose_love_runtime">Choose LÖVE runtime</string>
+    <string name="love_runtime_missing">No compatible LÖVE Android runtime is installed.</string>
     <string name="prepared_locally">Local copy ready</string>
     <string name="run_web_runtime">Run in isolated Web runtime</string>
     <string name="web_runtime_invalid_launch">The Web runtime received an invalid launch request.</string>
