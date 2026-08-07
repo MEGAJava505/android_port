@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.webkit.PermissionRequest
+import android.webkit.ConsoleMessage
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -18,6 +19,7 @@ import android.webkit.WebView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.core.net.toUri
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewClientCompat
 import androidx.webkit.WebViewCompat
@@ -28,6 +30,7 @@ import io.github.megajava505.androidport.detection.PathResult
 import io.github.megajava505.androidport.detection.SafeRelativePath
 import io.github.megajava505.androidport.input.DefaultInputProfiles
 import io.github.megajava505.androidport.input.InputProfile
+import io.github.megajava505.androidport.runtimeapi.RuntimeSessionState
 import io.github.megajava505.androidport.storage.ManagedPayloadInstaller
 import java.io.ByteArrayInputStream
 import java.net.URLConnection
@@ -40,24 +43,36 @@ class WebRuntimeActivity : ComponentActivity() {
     private var runtimeView: View? = null
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var launchRequest: WebLaunchRequest? = null
+    private var sessionJournal: WebRuntimeSessionJournal? = null
+    private var saveStore: WebRuntimeSaveStore? = null
+    private var saveRestoreAttempted = false
+    private var runtimeReady = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val launch = WebLaunchRequest.from(intent) ?: return fail(R.string.web_runtime_invalid_launch)
+        val launch = WebLaunchRequest.from(intent) ?: return fail(
+            R.string.web_runtime_invalid_launch,
+            "invalid-launch",
+        )
+        launchRequest = launch
+        saveStore = WebRuntimeSaveStore(applicationContext)
+        sessionJournal = WebRuntimeSessionJournal(applicationContext, launch.gameId, launch.versionId)
+        sessionJournal?.transition(RuntimeSessionState.PREPARING)
         val payload = runCatching {
             ManagedPayloadInstaller(filesDir.toPath().resolve(PAYLOAD_DIRECTORY))
                 .find(launch.gameId, launch.versionId)
-        }.getOrNull() ?: return fail(R.string.web_runtime_payload_missing)
+        }.getOrNull() ?: return fail(R.string.web_runtime_payload_missing, "payload-missing")
 
         val entryPoint = when (val result = SafeRelativePath.normalize(launch.entryPoint)) {
             is PathResult.Valid -> result.path
-            is PathResult.Invalid -> return fail(R.string.web_runtime_invalid_launch)
+            is PathResult.Invalid -> return fail(R.string.web_runtime_invalid_launch, "invalid-entry-point")
         }
         if (!Files.isRegularFile(payload.resolve(entryPoint).normalize())) {
-            return fail(R.string.web_runtime_entry_missing)
+            return fail(R.string.web_runtime_entry_missing, "entry-point-missing")
         }
         if (!WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-            return fail(R.string.web_runtime_profile_unsupported)
+            return fail(R.string.web_runtime_profile_unsupported, "webview-profile-unsupported")
         }
 
         val gameWebView = WebView(this)
@@ -87,6 +102,7 @@ class WebRuntimeActivity : ComponentActivity() {
 
     override fun onPause() {
         (runtimeView as? WebInputOverlayLayout)?.releasePressedControls()
+        captureWebStorage()
         webView?.onPause()
         super.onPause()
     }
@@ -97,6 +113,8 @@ class WebRuntimeActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        captureWebStorage()
+        sessionJournal?.stop()
         leaveFullscreen()
         webView?.apply {
             stopLoading()
@@ -107,6 +125,9 @@ class WebRuntimeActivity : ComponentActivity() {
         }
         webView = null
         runtimeView = null
+        launchRequest = null
+        sessionJournal = null
+        saveStore = null
         super.onDestroy()
     }
 
@@ -130,9 +151,21 @@ class WebRuntimeActivity : ComponentActivity() {
             mediaPlaybackRequiresUserGesture = false
             blockNetworkLoads = true
         }
-        target.webViewClient = IsolatedGameClient(assetLoader) { fail(R.string.web_runtime_renderer_failed) }
+        target.webViewClient = IsolatedGameClient(
+            assetLoader = assetLoader,
+            rendererFailed = { fail(R.string.web_runtime_renderer_failed, "renderer-gone") },
+            pageFinished = ::onGamePageFinished,
+            diagnostic = { code -> sessionJournal?.diagnostic(code) },
+        )
         target.webChromeClient = object : WebChromeClient() {
             override fun onPermissionRequest(request: PermissionRequest) = request.deny()
+
+            override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                if (consoleMessage.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                    sessionJournal?.diagnostic("console-error")
+                }
+                return true
+            }
 
             override fun onGeolocationPermissionsShowPrompt(
                 origin: String?,
@@ -164,6 +197,41 @@ class WebRuntimeActivity : ComponentActivity() {
         }
     }
 
+    private fun onGamePageFinished(view: WebView) {
+        if (!runtimeReady) {
+            runtimeReady = true
+            sessionJournal?.transition(RuntimeSessionState.READY)
+            sessionJournal?.transition(RuntimeSessionState.RUNNING)
+            sessionJournal?.addSaveLocation(
+                kind = "web-storage",
+                relativePath = "$ORIGIN$GAME_PATH${launchRequest?.gameId.orEmpty()}",
+                writable = true,
+            )
+            restoreWebStorage(view)
+        }
+    }
+
+    private fun captureWebStorage() {
+        val view = webView ?: return
+        val launch = launchRequest ?: return
+        val store = saveStore ?: return
+        view.evaluateJavascript(EXPORT_STORAGE_SCRIPT) { encoded ->
+            val raw = runCatching {
+                (org.json.JSONTokener(encoded).nextValue() as? String)
+            }.getOrNull() ?: return@evaluateJavascript
+            if (raw != "null") store.write(launch.gameId, launch.versionId, raw)
+        }
+    }
+
+    private fun restoreWebStorage(view: WebView) {
+        if (saveRestoreAttempted) return
+        saveRestoreAttempted = true
+        val launch = launchRequest ?: return
+        val saved = saveStore?.read(launch.gameId, launch.versionId) ?: return
+        val encoded = org.json.JSONObject.quote(saved)
+        view.evaluateJavascript("$RESTORE_STORAGE_SCRIPT($encoded)") { view.reload() }
+    }
+
     private fun leaveFullscreen() {
         val currentRuntimeView = runtimeView ?: return
         if (fullscreenView == null) return
@@ -173,7 +241,8 @@ class WebRuntimeActivity : ComponentActivity() {
         setContentView(currentRuntimeView)
     }
 
-    private fun fail(message: Int) {
+    private fun fail(message: Int, failureCode: String) {
+        sessionJournal?.transition(RuntimeSessionState.FAILED, failureCode)
         webView?.destroy()
         webView = null
         setContentView(TextView(this).apply {
@@ -186,6 +255,8 @@ class WebRuntimeActivity : ComponentActivity() {
     private class IsolatedGameClient(
         private val assetLoader: WebViewAssetLoader,
         private val rendererFailed: () -> Unit,
+        private val pageFinished: (WebView) -> Unit,
+        private val diagnostic: (String) -> Unit,
     ) : WebViewClientCompat() {
         override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
             if (isGameUrl(request.url)) {
@@ -197,14 +268,25 @@ class WebRuntimeActivity : ComponentActivity() {
         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
             !isGameUrl(request.url)
 
-        @SuppressLint("UseKtx")
         override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-            if (!isGameUrl(Uri.parse(url)) && url != "about:blank") view.stopLoading()
+            if (!isGameUrl(url.toUri()) && url != "about:blank") view.stopLoading()
         }
 
         override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
             rendererFailed()
             return true
+        }
+
+        override fun onReceivedHttpError(
+            view: WebView,
+            request: WebResourceRequest,
+            errorResponse: WebResourceResponse,
+        ) {
+            diagnostic("web-http-error")
+        }
+
+        override fun onPageFinished(view: WebView, url: String) {
+            if (isGameUrl(url.toUri())) pageFinished(view)
         }
 
         private fun isGameUrl(uri: Uri): Boolean =
@@ -278,6 +360,27 @@ class WebRuntimeActivity : ComponentActivity() {
         private const val DOMAIN = "appassets.androidplatform.net"
         private const val ORIGIN = "https://$DOMAIN"
         private const val GAME_PATH = "/game/"
+        private const val EXPORT_STORAGE_SCRIPT = """
+            (function() {
+              var result = {};
+              for (var i = 0; i < localStorage.length; i++) {
+                var key = localStorage.key(i);
+                if (key !== null) result[key] = localStorage.getItem(key);
+              }
+              return JSON.stringify(result);
+            })();
+        """
+        private const val RESTORE_STORAGE_SCRIPT = """
+            (function(raw) {
+              try {
+                var data = JSON.parse(raw);
+                localStorage.clear();
+                Object.keys(data).forEach(function(key) {
+                  localStorage.setItem(key, String(data[key]));
+                });
+              } catch (ignored) {}
+            })
+        """
         private val UTF8_MIME_TYPES = setOf("application/javascript", "application/json", "image/svg+xml")
 
         fun intent(context: Context, game: ImportedGame): Intent? {

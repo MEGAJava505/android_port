@@ -46,6 +46,7 @@ dependencies {
     implementation(project(":core:archives"))
     implementation(project(":core:input"))
     implementation(project(":core:storage"))
+    implementation(project(":core:runtime-api"))
     implementation(project(":runtime-ipc"))
 
     implementation(platform(libs.androidx.compose.bom))

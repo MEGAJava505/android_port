@@ -33,7 +33,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 
 ## 3. Specialized runtimes
 
-- [ ] Isolated HTML5 / RPG Maker MV/MZ runner (offline launch and RPG Maker input path implemented; device and save validation pending).
+- [ ] Isolated HTML5 / RPG Maker MV/MZ runner (offline launch, RPG Maker input, session diagnostics and bounded Web storage snapshot implemented; device validation and user export/restore UI pending).
 - [ ] LÖVE and EasyRPG modules as modularity proofs (external LÖVE handoff now packages prepared folders/archives; EasyRPG's Android app exposes no external game-file intent, so bundled/native integration remains pending).
 - [ ] Versioned Ren'Py runtime channels.
 - [ ] MKXP runtime for RPG Maker XP/VX/VX Ace.
@@ -49,9 +49,9 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 ## 5. Shared player services
 
 - [ ] Touch mouse and configurable keyboard/gamepad overlay (shared profile v1 and initial Web/RPG Maker controls implemented; editor and other runtime adapters pending).
-- [ ] Save discovery, snapshots, export and restore (bounded core snapshot/verify/restore implemented; runtime discovery and SAF UI pending).
+- [ ] Save discovery, snapshots, export and restore (bounded core snapshot/verify/restore and Web storage snapshot implemented; runtime discovery and SAF UI pending).
 - [ ] Update game files without losing profiles or saves (stable game identity on source rescan implemented; profile/save migration UI pending).
-- [ ] Privacy-safe diagnostics and local compatibility reports.
+- [ ] Privacy-safe diagnostics and local compatibility reports (Web runtime session journal implemented; compatibility report UI pending).
 - [ ] Runtime updater, signatures and rollback (signed artifact installation is implemented; catalog/update UI remains pending).
 
 ## 6. Optional later work
