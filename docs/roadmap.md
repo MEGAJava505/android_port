@@ -34,7 +34,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 ## 3. Specialized runtimes
 
 - [ ] Isolated HTML5 / RPG Maker MV/MZ runner (offline launch and RPG Maker input path implemented; device and save validation pending).
-- [ ] LÖVE and EasyRPG modules as modularity proofs (external LÖVE handoff is implemented; bundled native module pending).
+- [ ] LÖVE and EasyRPG modules as modularity proofs (external LÖVE handoff is implemented; EasyRPG's Android app exposes no external game-file intent, so bundled/native integration remains pending).
 - [ ] Versioned Ren'Py runtime channels.
 - [ ] MKXP runtime for RPG Maker XP/VX/VX Ace.
 - [ ] Later: Ruffle, KiriKiri and compatible Godot runners.
