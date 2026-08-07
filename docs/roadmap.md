@@ -28,6 +28,7 @@ This tracker mirrors the full plan in `deep-research-report.md`; it does not rep
 - [x] Freeze runtime manifest and compatibility recipe schemas version 1.
 - [x] Define Binder/AIDL session and diagnostic contracts (Android compilation remains in CI).
 - [x] Validate signed runtime and compatibility manifests against a pinned/revocable trust store.
+- [x] Select a verified runtime route using manifest, ABI, Android API and native page-size constraints.
 - [x] Implement transactional adapter application and rollback in the core store.
 
 ## 3. Specialized runtimes
