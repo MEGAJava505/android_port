@@ -4,6 +4,7 @@ import io.github.megajava505.androidport.detection.AdapterOperation
 import io.github.megajava505.androidport.detection.CompatibilityRecipe
 import io.github.megajava505.androidport.detection.GameFingerprint
 import io.github.megajava505.androidport.runtimeapi.RuntimeManifest
+import io.github.megajava505.androidport.runtimeapi.RuntimeCatalog
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 
@@ -23,6 +24,23 @@ object ManifestCanonicalizer {
         putStrings(manifest.capabilities.map { it.wireValue }.sorted())
         putInts(manifest.nativePageSizes.sorted())
         putString(manifest.artifactSha256)
+    }
+
+    fun catalog(catalog: RuntimeCatalog): ByteArray = encode(CATALOG_DOMAIN) {
+        putInt(catalog.schemaVersion)
+        putString(catalog.catalogId)
+        putLong(catalog.generatedAtEpochMillis)
+        putLong(catalog.expiresAtEpochMillis)
+        val entries = catalog.entries.sortedWith(compareBy({ it.runtimeId }, { it.runtimeVersion }))
+        putInt(entries.size)
+        entries.forEach { entry ->
+            putString(entry.runtimeId)
+            putString(entry.runtimeVersion)
+            putString(entry.packageSha256)
+            putLong(entry.packageBytes)
+            putString(entry.packageUrl)
+            putNullableString(entry.releaseNotes)
+        }
     }
 
     fun recipe(recipe: CompatibilityRecipe): ByteArray = encode(RECIPE_DOMAIN) {
@@ -52,6 +70,8 @@ object ManifestCanonicalizer {
 
     private class CanonicalOutput(private val output: DataOutputStream) {
         fun putInt(value: Int) = output.writeInt(value)
+
+        fun putLong(value: Long) = output.writeLong(value)
 
         fun putString(value: String) {
             val bytes = value.toByteArray(Charsets.UTF_8)
@@ -111,4 +131,5 @@ object ManifestCanonicalizer {
 
     private const val RUNTIME_DOMAIN = "android-port/runtime-manifest/v1"
     private const val RECIPE_DOMAIN = "android-port/compatibility-recipe/v1"
+    private const val CATALOG_DOMAIN = "android-port/runtime-catalog/v1"
 }

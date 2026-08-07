@@ -6,6 +6,8 @@ import io.github.megajava505.androidport.runtimeapi.MANIFEST_SIGNATURE_ALGORITHM
 import io.github.megajava505.androidport.runtimeapi.ManifestSignature
 import io.github.megajava505.androidport.runtimeapi.RuntimeManifest
 import io.github.megajava505.androidport.runtimeapi.RuntimeManifestValidator
+import io.github.megajava505.androidport.runtimeapi.RuntimeCatalog
+import io.github.megajava505.androidport.runtimeapi.RuntimeCatalogValidator
 import java.io.IOException
 import java.io.InputStream
 import java.security.MessageDigest
@@ -74,6 +76,28 @@ class SignedManifestVerifier(private val trustStore: ManifestTrustStore) {
             )
         }
         return verifyPayload(ManifestCanonicalizer.recipe(recipe), signature)
+    }
+
+    fun verifyCatalog(
+        catalog: RuntimeCatalog,
+        nowEpochMillis: Long = System.currentTimeMillis(),
+    ): TrustVerification {
+        val violations = RuntimeCatalogValidator.validate(catalog)
+        if (violations.isNotEmpty()) {
+            return TrustVerification(
+                TrustDecision.INVALID_DOCUMENT,
+                catalog.signature?.keyId,
+                violations.joinToString(limit = 4) { "${it.path}:${it.code}" },
+            )
+        }
+        if (nowEpochMillis < 0 || catalog.expiresAtEpochMillis <= nowEpochMillis) {
+            return TrustVerification(
+                TrustDecision.INVALID_DOCUMENT,
+                catalog.signature?.keyId,
+                "runtime catalog has expired",
+            )
+        }
+        return verifyPayload(ManifestCanonicalizer.catalog(catalog), catalog.signature)
     }
 
     private fun verifyPayload(payload: ByteArray, signature: ManifestSignature?): TrustVerification {
