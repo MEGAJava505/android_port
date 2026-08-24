@@ -3,4 +3,7 @@
     <files-path
         name="love-handoff"
         path="love-handoff/" />
+    <files-path
+        name="runtime-artifacts"
+        path="installed-runtimes/" />
 </paths>

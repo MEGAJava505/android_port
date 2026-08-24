@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature
+        android:name="android.hardware.vulkan.version"
+        android:required="false"
+        android:version="0x00403000" />
+
+    <application>
+        <activity
+            android:name=".WineDisplayProbeActivity"
+            android:configChanges="keyboardHidden|orientation|screenSize"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+        <!--
+          This service is deliberately not registered as an installed runtime yet.
+          It lives in a process separate from the launcher and rejects every probe
+          until a verified source-built bundle and execution bridge are present.
+        -->
+        <service
+            android:name=".WineRuntimeService"
+            android:exported="false"
+            android:process=":wine_runtime">
+            <intent-filter>
+                <action android:name="io.github.megajava505.androidport.runtimeipc.RUNTIME_SERVICE_V1" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

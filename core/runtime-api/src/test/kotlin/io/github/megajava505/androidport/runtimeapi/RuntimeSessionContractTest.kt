@@ -1,6 +1,8 @@
 package io.github.megajava505.androidport.runtimeapi
 
 import io.github.megajava505.androidport.detection.GameFingerprint
+import io.github.megajava505.androidport.detection.EngineKind
+import io.github.megajava505.androidport.detection.GuestArchitecture
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -43,6 +45,66 @@ class RuntimeSessionContractTest {
         )
 
         assertEquals("required", RuntimeSessionContractValidator.validate(snapshot).single().code)
+    }
+
+    @Test
+    fun `validates runtime descriptor identity and protocol`() {
+        val valid = RuntimeServiceDescriptor(
+            protocolVersion = RUNTIME_SESSION_PROTOCOL_VERSION,
+            runtimeId = "renpy-8",
+            runtimeVersion = "8.4.1",
+        )
+        assertTrue(RuntimeSessionContractValidator.validate(valid).isEmpty())
+
+        val codes = RuntimeSessionContractValidator.validate(
+            valid.copy(protocolVersion = 7, runtimeVersion = "latest"),
+        ).map(SessionContractViolation::code).toSet()
+        assertEquals(setOf("unsupported-version", "invalid-version"), codes)
+    }
+
+    @Test
+    fun `validates versioned runtime probe values`() {
+        val request = RuntimeProbeRequest(
+            protocolVersion = RUNTIME_SESSION_PROTOCOL_VERSION,
+            engine = EngineKind.RPG_MAKER_VX_ACE,
+            architecture = GuestArchitecture.X86,
+            fingerprint = validLaunchRequest().fingerprint,
+            indexedFiles = 120,
+        )
+        val result = RuntimeProbeResult(
+            protocolVersion = RUNTIME_SESSION_PROTOCOL_VERSION,
+            supported = true,
+            score = 95,
+            reasonCodes = listOf("rgss3-supported"),
+        )
+
+        assertTrue(RuntimeSessionContractValidator.validate(request).isEmpty())
+        assertTrue(RuntimeSessionContractValidator.validate(result).isEmpty())
+        assertEquals(
+            "unsupported-version",
+            RuntimeSessionContractValidator.validate(result.copy(protocolVersion = 2)).single().code,
+        )
+        assertTrue(
+            RuntimeSessionContractValidator.validate(result.copy(supported = true, score = 0))
+                .any { it.code == "supported-score" },
+        )
+    }
+
+    @Test
+    fun `bounds and validates save location reports`() {
+        val report = RuntimeSaveLocations(
+            protocolVersion = RUNTIME_SESSION_PROTOCOL_VERSION,
+            sessionId = "session-1",
+            locations = listOf(RuntimeSaveLocation(SaveLocationKind.FILE, "saves", writable = true)),
+        )
+        assertTrue(RuntimeSessionContractValidator.validate(report).isEmpty())
+
+        val invalid = report.copy(
+            locations = List(65) { RuntimeSaveLocation(SaveLocationKind.FILE, "../escape", writable = true) },
+        )
+        val codes = RuntimeSessionContractValidator.validate(invalid).map(SessionContractViolation::code).toSet()
+        assertTrue("too-many" in codes)
+        assertTrue("unsafe-path" in codes)
     }
 
     @Test

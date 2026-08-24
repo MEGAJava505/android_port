@@ -31,6 +31,7 @@ import io.github.megajava505.androidport.detection.SafeRelativePath
 import io.github.megajava505.androidport.input.DefaultInputProfiles
 import io.github.megajava505.androidport.input.InputProfile
 import io.github.megajava505.androidport.runtimeapi.RuntimeSessionState
+import io.github.megajava505.androidport.runtimeapi.RuntimeLaunchRequest
 import io.github.megajava505.androidport.storage.ManagedPayloadInstaller
 import java.io.ByteArrayInputStream
 import java.net.URLConnection
@@ -56,6 +57,7 @@ class WebRuntimeActivity : ComponentActivity() {
             "invalid-launch",
         )
         launchRequest = launch
+        launch.sessionId?.let { WebRuntimeProcessSessions.attach(it, this) }
         saveStore = WebRuntimeSaveStore(applicationContext)
         sessionJournal = WebRuntimeSessionJournal(applicationContext, launch.gameId, launch.versionId)
         sessionJournal?.transition(RuntimeSessionState.PREPARING)
@@ -125,6 +127,7 @@ class WebRuntimeActivity : ComponentActivity() {
         }
         webView = null
         runtimeView = null
+        launchRequest?.sessionId?.let(WebRuntimeProcessSessions::activityStopped)
         launchRequest = null
         sessionJournal = null
         saveStore = null
@@ -243,6 +246,7 @@ class WebRuntimeActivity : ComponentActivity() {
 
     private fun fail(message: Int, failureCode: String) {
         sessionJournal?.transition(RuntimeSessionState.FAILED, failureCode)
+        launchRequest?.sessionId?.let { WebRuntimeProcessSessions.activityFailed(it, failureCode) }
         webView?.destroy()
         webView = null
         setContentView(TextView(this).apply {
@@ -339,6 +343,7 @@ class WebRuntimeActivity : ComponentActivity() {
         val versionId: String,
         val entryPoint: String,
         val inputProfileId: String?,
+        val sessionId: String?,
     ) {
         companion object {
             fun from(intent: Intent): WebLaunchRequest? {
@@ -346,7 +351,8 @@ class WebRuntimeActivity : ComponentActivity() {
                 val versionId = intent.getStringExtra(EXTRA_VERSION_ID) ?: return null
                 val entryPoint = intent.getStringExtra(EXTRA_ENTRY_POINT) ?: return null
                 val inputProfileId = intent.getStringExtra(EXTRA_INPUT_PROFILE_ID)
-                return WebLaunchRequest(gameId, versionId, entryPoint, inputProfileId)
+                val sessionId = intent.getStringExtra(EXTRA_SESSION_ID)
+                return WebLaunchRequest(gameId, versionId, entryPoint, inputProfileId, sessionId)
             }
         }
     }
@@ -357,6 +363,7 @@ class WebRuntimeActivity : ComponentActivity() {
         private const val EXTRA_VERSION_ID = "version-id"
         private const val EXTRA_ENTRY_POINT = "entry-point"
         private const val EXTRA_INPUT_PROFILE_ID = "input-profile-id"
+        private const val EXTRA_SESSION_ID = "runtime-session-id"
         private const val DOMAIN = "appassets.androidplatform.net"
         private const val ORIGIN = "https://$DOMAIN"
         private const val GAME_PATH = "/game/"
@@ -395,6 +402,14 @@ class WebRuntimeActivity : ComponentActivity() {
             }
             return launchIntent
         }
+
+        fun intent(context: Context, request: RuntimeLaunchRequest, sessionId: String): Intent =
+            Intent(context, WebRuntimeActivity::class.java)
+                .putExtra(EXTRA_GAME_ID, request.gameId)
+                .putExtra(EXTRA_VERSION_ID, FingerprintComputer.contentVersionId(request.fingerprint))
+                .putExtra(EXTRA_ENTRY_POINT, request.entryPoint)
+                .putExtra(EXTRA_INPUT_PROFILE_ID, request.inputProfileId)
+                .putExtra(EXTRA_SESSION_ID, sessionId)
 
         private fun inputProfile(profileId: String?): InputProfile? = when (profileId) {
             DefaultInputProfiles.rpgMaker.profileId -> DefaultInputProfiles.rpgMaker

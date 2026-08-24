@@ -7,6 +7,11 @@ build/
 .idea/
 *.iml
 local.properties
+.kotlin/
+
+# Python tooling caches
+__pycache__/
+*.py[cod]
 
 # Android build artifacts
 *.apk
@@ -21,6 +26,9 @@ captures/
 *.keystore
 keystore.properties
 secrets.properties
+.local-signing/
+*.pem
+*.key
 
 # OS / editor
 .DS_Store
@@ -38,3 +46,9 @@ test-corpus/private/
 *.pck
 *.xp3
 *.love
+
+# Reproducibly acquired upstream source cache and locally staged native artifacts
+# (see third_party/components.toml and tools/build_ruby_android.py)
+third_party/src/
+third_party/staged/
+third_party/downloads/

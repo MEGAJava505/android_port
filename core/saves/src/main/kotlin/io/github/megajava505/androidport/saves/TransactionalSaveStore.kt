@@ -1,8 +1,13 @@
 package io.github.megajava505.androidport.saves
 
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.nio.channels.FileChannel
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.LinkOption
@@ -14,6 +19,8 @@ import java.security.MessageDigest
 import java.util.Comparator
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 class TransactionalSaveStore(
     activeRoot: Path,
@@ -23,6 +30,8 @@ class TransactionalSaveStore(
 ) {
     private val activeRoot = activeRoot.toAbsolutePath().normalize()
     private val snapshotsRoot = snapshotsRoot.toAbsolutePath().normalize()
+    private val activeLockPath = this.activeRoot.resolveSibling(".active.lock")
+    private val processActiveLock = ReentrantLock()
 
     init {
         require(this.activeRoot != this.snapshotsRoot)
@@ -35,7 +44,7 @@ class TransactionalSaveStore(
     fun activeDirectory(gameId: String, buildId: String): Path =
         activePath(gameId, buildId).also(Files::createDirectories)
 
-    fun createSnapshot(gameId: String, buildId: String): SaveSnapshot {
+    fun createSnapshot(gameId: String, buildId: String): SaveSnapshot = withActiveLock {
         val source = activePath(gameId, buildId)
         if (!Files.isDirectory(source, LinkOption.NOFOLLOW_LINKS)) {
             throw IOException("active save namespace does not exist")
@@ -62,7 +71,7 @@ class TransactionalSaveStore(
             )
             SaveSnapshotCodec.write(staging.resolve(METADATA_FILE), snapshot)
             moveIntoPlace(staging, target)
-            return snapshot
+            return@withActiveLock snapshot
         } catch (error: Throwable) {
             deleteTree(staging, parent)
             throw error
@@ -111,7 +120,7 @@ class TransactionalSaveStore(
         }
     }
 
-    fun restoreSnapshot(snapshot: SaveSnapshot) {
+    fun restoreSnapshot(snapshot: SaveSnapshot) = withActiveLock {
         val verified = verifySnapshot(snapshot)
         if (!verified.valid) throw IOException(verified.reason ?: "snapshot is invalid")
 
@@ -143,6 +152,68 @@ class TransactionalSaveStore(
                 throw error
             }
             if (hadActive) runCatching { deleteTree(backup, parent) }
+        } catch (error: Throwable) {
+            deleteTree(staging, parent)
+            throw error
+        }
+    }
+
+    fun exportSnapshot(snapshot: SaveSnapshot, output: OutputStream) {
+        val verified = verifySnapshot(snapshot)
+        if (!verified.valid) throw IOException(verified.reason ?: "snapshot is invalid")
+        val content = snapshot.directory.resolve(CONTENT_DIRECTORY)
+        DataOutputStream(output.buffered()).use { archive ->
+            archive.writeInt(ARCHIVE_MAGIC)
+            archive.writeInt(ARCHIVE_VERSION)
+            archive.writeUTF(snapshot.gameId)
+            archive.writeUTF(snapshot.buildId)
+            archive.writeInt(snapshot.fileCount)
+            archive.writeLong(snapshot.totalBytes)
+            archive.writeUTF(snapshot.contentSha256)
+            val summary = inspectTree(content) { file, relative, digest ->
+                val wirePath = relative.joinToString("/") { it.toString() }
+                validateArchivePath(wirePath)
+                val size = Files.size(file)
+                archive.writeUTF(wirePath)
+                archive.writeLong(size)
+                copyAndDigest(file, archive, digest, size)
+            }
+            if (
+                summary.fileCount != snapshot.fileCount || summary.totalBytes != snapshot.totalBytes ||
+                !constantTimeEquals(summary.sha256, snapshot.contentSha256)
+            ) {
+                throw IOException("snapshot changed while exporting")
+            }
+        }
+    }
+
+    fun importSnapshot(gameId: String, buildId: String, input: InputStream): SaveSnapshot {
+        validateIds(gameId, buildId)
+        val snapshotId = UUID.randomUUID().toString()
+        val parent = snapshotParent(gameId, buildId)
+        Files.createDirectories(parent)
+        val target = parent.resolve(snapshotId).normalize()
+        val staging = parent.resolve(".$snapshotId.import-staging").normalize()
+        ensureChild(target, parent)
+        ensureChild(staging, parent)
+        Files.createDirectory(staging)
+        try {
+            val content = staging.resolve(CONTENT_DIRECTORY)
+            Files.createDirectory(content)
+            val imported = readArchive(input, gameId, buildId, content)
+            val snapshot = SaveSnapshot(
+                snapshotId = snapshotId,
+                gameId = gameId,
+                buildId = buildId,
+                createdAtEpochMillis = clock(),
+                fileCount = imported.fileCount,
+                totalBytes = imported.totalBytes,
+                contentSha256 = imported.sha256,
+                directory = target,
+            )
+            SaveSnapshotCodec.write(staging.resolve(METADATA_FILE), snapshot)
+            moveIntoPlace(staging, target)
+            return snapshot
         } catch (error: Throwable) {
             deleteTree(staging, parent)
             throw error
@@ -228,6 +299,154 @@ class TransactionalSaveStore(
         consumed
     }
 
+    private fun readArchive(input: InputStream, expectedGameId: String, expectedBuildId: String, content: Path): TreeSummary {
+        return DataInputStream(input.buffered()).use { archive ->
+            if (archive.readInt() != ARCHIVE_MAGIC) throw IOException("invalid save archive magic")
+            if (archive.readInt() != ARCHIVE_VERSION) throw IOException("unsupported save archive version")
+            val gameId = archive.readUTF()
+            val buildId = archive.readUTF()
+            if (gameId != expectedGameId || buildId != expectedBuildId) {
+                throw IOException("save archive identity does not match the selected game build")
+            }
+            val expectedFiles = archive.readInt()
+            val expectedBytes = archive.readLong()
+            val expectedSha256 = archive.readUTF()
+            if (
+                expectedFiles !in 0..limits.maxFiles || expectedBytes !in 0..limits.maxTotalBytes ||
+                !SHA256.matches(expectedSha256)
+            ) {
+                throw IOException("invalid save archive summary")
+            }
+
+            val digest = MessageDigest.getInstance("SHA-256")
+            digest.putString(DIGEST_DOMAIN)
+            val casePaths = CasePathNode()
+            var previousPath: String? = null
+            var totalBytes = 0L
+            var metadataBytes = 0L
+            repeat(expectedFiles) {
+                val wirePath = archive.readUTF()
+                validateArchivePath(wirePath)
+                metadataBytes = Math.addExact(
+                    metadataBytes,
+                    wirePath.toByteArray(Charsets.UTF_8).size.toLong() + Long.SIZE_BYTES,
+                )
+                if (metadataBytes > MAX_ARCHIVE_METADATA_BYTES) {
+                    throw IOException("save archive path metadata exceeds limit")
+                }
+                if (previousPath?.let { previous -> wirePath <= previous } == true) {
+                    throw IOException("save archive paths are not in canonical order")
+                }
+                previousPath = wirePath
+                claimCaseSafePath(wirePath, casePaths)
+
+                val size = archive.readLong()
+                if (size !in 0..limits.maxFileBytes) throw IOException("save archive file exceeds size limit")
+                totalBytes = try {
+                    Math.addExact(totalBytes, size)
+                } catch (_: ArithmeticException) {
+                    throw IOException("save archive size overflow")
+                }
+                if (totalBytes > limits.maxTotalBytes || totalBytes > expectedBytes) {
+                    throw IOException("save archive exceeds total size limit")
+                }
+
+                val target = content.resolve(wirePath).normalize()
+                ensureChild(target, content)
+                Files.createDirectories(target.parent)
+                digest.putString(wirePath)
+                digest.putLong(size)
+                Files.newOutputStream(target, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE).use { output ->
+                    copyExactArchiveBytes(archive, output, digest, size)
+                }
+            }
+            if (totalBytes != expectedBytes) throw IOException("save archive total size does not match its header")
+            if (archive.read() != -1) throw IOException("save archive contains trailing data")
+            val actualSha256 = digest.digest().toHex()
+            if (!constantTimeEquals(actualSha256, expectedSha256)) {
+                throw IOException("save archive content digest does not match")
+            }
+            TreeSummary(expectedFiles, totalBytes, actualSha256)
+        }
+    }
+
+    private fun validateArchivePath(path: String) {
+        if (
+            path.isBlank() || path.length > MAX_ARCHIVE_PATH_LENGTH || '\u0000' in path || '\\' in path ||
+            path.startsWith('/') || DRIVE_PREFIX.containsMatchIn(path)
+        ) {
+            throw IOException("save archive contains an unsafe path")
+        }
+        val segments = path.split('/')
+        if (
+            segments.size > limits.maxDepth || segments.any { it.isEmpty() || it == "." || it == ".." } ||
+            segments.any { it.length > MAX_ARCHIVE_SEGMENT_LENGTH }
+        ) {
+            throw IOException("save archive contains an unsafe path")
+        }
+    }
+
+    private fun claimCaseSafePath(path: String, root: CasePathNode) {
+        var current = root
+        val segments = path.split('/')
+        segments.forEachIndexed { index, segment ->
+            if (current.isFile) throw IOException("save path uses a file as a directory")
+            val key = segment.lowercase(Locale.ROOT)
+            val existing = current.children[key]
+            if (existing != null && existing.segment != segment) {
+                throw IOException("save archive contains case-colliding paths")
+            }
+            val child = existing ?: CasePathChild(segment, CasePathNode()).also { current.children[key] = it }
+            current = child.node
+            if (index == segments.lastIndex) {
+                if (current.children.isNotEmpty()) throw IOException("save path replaces a directory with a file")
+                current.isFile = true
+            }
+        }
+    }
+
+    private fun copyAndDigest(
+        source: Path,
+        output: OutputStream,
+        digest: MessageDigest,
+        expectedSize: Long,
+    ): Long {
+        var copied = 0L
+        Files.newInputStream(source, StandardOpenOption.READ).use { input ->
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                if (read > 0) {
+                    copied += read
+                    if (copied > expectedSize) throw IOException("save file changed while exporting")
+                    output.write(buffer, 0, read)
+                    digest.update(buffer, 0, read)
+                }
+            }
+        }
+        if (copied != expectedSize) throw IOException("save file changed while exporting")
+        return copied
+    }
+
+    private fun copyExactArchiveBytes(
+        input: InputStream,
+        output: OutputStream,
+        digest: MessageDigest,
+        size: Long,
+    ) {
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var remaining = size
+        while (remaining > 0) {
+            val read = input.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+            if (read < 0) throw IOException("truncated save archive")
+            if (read == 0) continue
+            output.write(buffer, 0, read)
+            digest.update(buffer, 0, read)
+            remaining -= read
+        }
+    }
+
     private fun inspectTree(
         source: Path,
         consume: (file: Path, relative: Path, digest: MessageDigest) -> Long,
@@ -257,9 +476,8 @@ class TransactionalSaveStore(
         }
         files.sortBy(Pair<String, Path>::first)
         if (files.size > limits.maxFiles) throw IOException("save file count exceeds limit")
-        if (files.map { it.first.lowercase(Locale.ROOT) }.distinct().size != files.size) {
-            throw IOException("save namespace has case-colliding paths")
-        }
+        val casePaths = CasePathNode()
+        files.forEach { (wirePath, _) -> claimCaseSafePath(wirePath, casePaths) }
 
         val digest = MessageDigest.getInstance("SHA-256")
         digest.putString(DIGEST_DOMAIN)
@@ -287,6 +505,16 @@ class TransactionalSaveStore(
         } catch (_: AtomicMoveNotSupportedException) {
             Files.move(source, target)
         }
+    }
+
+    private fun <T> withActiveLock(operation: () -> T): T = processActiveLock.withLock {
+        Files.createDirectories(activeLockPath.parent)
+        FileChannel.open(
+            activeLockPath,
+            StandardOpenOption.CREATE,
+            StandardOpenOption.WRITE,
+            LinkOption.NOFOLLOW_LINKS,
+        ).use { channel -> channel.lock().use { operation() } }
     }
 
     private fun deleteTree(target: Path, allowedParent: Path) {
@@ -324,11 +552,24 @@ class TransactionalSaveStore(
 
     private data class TreeSummary(val fileCount: Int, val totalBytes: Long, val sha256: String)
 
+    private data class CasePathChild(val segment: String, val node: CasePathNode)
+
+    private class CasePathNode(
+        val children: MutableMap<String, CasePathChild> = mutableMapOf(),
+        var isFile: Boolean = false,
+    )
+
     private companion object {
         const val CONTENT_DIRECTORY = "content"
         const val METADATA_FILE = "snapshot-v1.bin"
         const val DIGEST_DOMAIN = "android-port/save-snapshot/v1"
-        val ID = Regex("^[a-z0-9]+(?:[._-][a-z0-9]+)*$")
+        const val ARCHIVE_MAGIC = 0x41505341
+        const val ARCHIVE_VERSION = 1
+        const val MAX_ARCHIVE_PATH_LENGTH = 4096
+        const val MAX_ARCHIVE_SEGMENT_LENGTH = 255
+        const val MAX_ARCHIVE_METADATA_BYTES = 64L * 1024 * 1024
+        val DRIVE_PREFIX = Regex("^[A-Za-z]:")
+        val ID = Regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
         val BUILD_ID = Regex("^[0-9a-f]{64}$")
         val SNAPSHOT_ID = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$")
         val SHA256 = Regex("^[0-9a-f]{64}$")

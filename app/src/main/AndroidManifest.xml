@@ -2,9 +2,13 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
         <package android:name="org.love2d.android" />
+        <intent>
+            <action android:name="io.github.megajava505.androidport.runtimeipc.RUNTIME_SERVICE_V1" />
+        </intent>
     </queries>
 
     <application
@@ -29,6 +33,22 @@
             android:configChanges="keyboardHidden|orientation|screenSize"
             android:exported="false"
             android:process=":web_runtime" />
+        <service
+            android:name=".RpgMakerWebRuntimeService"
+            android:exported="false"
+            android:process=":web_runtime">
+            <intent-filter>
+                <action android:name="io.github.megajava505.androidport.runtimeipc.RUNTIME_SERVICE_V1" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".IsolatedWebRuntimeService"
+            android:exported="false"
+            android:process=":web_runtime">
+            <intent-filter>
+                <action android:name="io.github.megajava505.androidport.runtimeipc.RUNTIME_SERVICE_V1" />
+            </intent-filter>
+        </service>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"
@@ -38,6 +58,11 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/love_file_paths" />
         </provider>
+        <provider
+            android:name=".GameContentProvider"
+            android:authorities="${applicationId}.games"
+            android:exported="false"
+            android:grantUriPermissions="true" />
     </application>
 
 </manifest>

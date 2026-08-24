@@ -26,5 +26,7 @@ include(":core:archives")
 
 if (!providers.gradleProperty("skipAndroid").isPresent) {
     include(":runtime-ipc")
+    include(":runtime-mkxp")
+    include(":runtime-wine")
     include(":app")
 }

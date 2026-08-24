@@ -37,6 +37,19 @@ class DetectorPipelineTest {
     }
 
     @Test
+    fun `RGSS project without Windows executable uses Game ini as entry point`() {
+        val result = detect(
+            "Game.ini",
+            "Data/Scripts.rvdata2",
+            "Audio/SE/smoke.wav",
+        )
+
+        assertEquals(EngineKind.RPG_MAKER_VX_ACE, result.primary.engine)
+        assertEquals("Game.ini", result.primary.entryPoint)
+        assertEquals("mkxp-rgss", result.primary.runtimeCandidates.first().runtimeId)
+    }
+
+    @Test
     fun `detects Unity Mono Windows build`() {
         val result = detect(
             "Example.exe",

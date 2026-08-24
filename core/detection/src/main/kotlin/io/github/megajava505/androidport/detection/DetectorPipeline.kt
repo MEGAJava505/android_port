@@ -100,12 +100,14 @@ private object RpgMakerRgssDetector : EngineDetector {
             else -> return null
         }
         val scripts = index.firstPath { it.endsWith(scriptName, true) }
-        val hasGameIni = index.hasFileName("Game.ini")
+        val gameIni = index.firstPath { it.substringAfterLast('/').equals("Game.ini", true) }
+        val hasGameIni = gameIni != null
 
         return match(
             engine = engine,
             confidence = if (hasGameIni) 98 else 88,
-            entryPoint = index.executableCandidates().firstOrNull(),
+            // mkxp-z launches from project data and does not require the Windows player executable.
+            entryPoint = index.executableCandidates().firstOrNull() ?: gameIni ?: scripts,
             architecture = GuestArchitecture.X86,
             marker = scripts ?: scriptName,
             description = "RGSS project data",

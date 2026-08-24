@@ -38,6 +38,7 @@ android {
     }
 
     packaging {
+        jniLibs.useLegacyPackaging = true
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
 }
@@ -50,7 +51,10 @@ dependencies {
     implementation(project(":core:runtime-api"))
     implementation(project(":core:saves"))
     implementation(project(":core:trust"))
+    implementation(project(":core:adapter"))
     implementation(project(":runtime-ipc"))
+    implementation(project(":runtime-mkxp"))
+    implementation(project(":runtime-wine"))
 
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
@@ -60,4 +64,9 @@ dependencies {
     implementation(libs.androidx.webkit)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
+
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.junit)
 }

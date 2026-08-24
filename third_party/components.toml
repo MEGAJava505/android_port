@@ -75,3 +75,435 @@ license = "zlib and bundled third-party notices"
 modifications = "none; the launcher only sends a user-owned .love file"
 build_scripts = "Not built or bundled in this repository"
 notices = "The user installs the official runtime separately; no runtime APK is redistributed"
+
+# MKXP native stack selection. Sources are acquired reproducibly into the ignored
+# third_party/src cache; integration_status records acquisition/integration state.
+# No upstream source checkout or build artifact is committed.
+
+# Windows fallback baseline. Winlator is retained only as an architectural
+# reference: its application and downloadable component bundles are not copied
+# into this APK. Box64 is source-built and packaged behind a dormant runtime
+# boundary; Wine remains a direct source-build candidate for the complete bundle.
+
+[[component]]
+name = "Winlator reference source"
+version = "11.1.0"
+source = "https://github.com/brunodev85/Winlator.git"
+revision = "6b829aaea5ba5b264364c7cc060c3a7b2ac83771"
+license = "LGPL-2.1-only"
+license_files = ["LICENSE"]
+modifications = "none; reference-only review of the Android container/component architecture; no Winlator source or binary is built or bundled"
+build_scripts = "tools/acquire_mkxp_sources.py can acquire the exact source revision into the ignored review cache"
+notices = "Do not import Winlator component binaries wholesale; independently pin, build, verify, and attribute every direct runtime dependency"
+pin_required = true
+integration_status = "source-acquired"
+
+[[component]]
+name = "Box64"
+version = "0.4.5-1"
+source = "https://github.com/ptitSeb/box64.git"
+revision = "e99ca51299ec897e6a96da6d00983d90406a836f"
+license = "MIT"
+license_files = ["LICENSE"]
+modifications = "the exact source tree is exported without changing the checkout; a fail-closed out-of-tree build adaptation replaces two POSIX-only Git-head generator commands; the stripped Android ARM64 executable is packaged dormant"
+build_scripts = "tools/build_box64_android.py exports the exact Git tree, applies a fail-closed Windows-host generator adaptation, and builds Android arm64-v8a with NDK r28c; tools/verify_box64_android.py checks provenance, digest, ELF ABI, PIE and 16 KiB LOAD alignment"
+notices = "Preserve the Box64 copyright and permission notice; Box32 and 32-bit guest support remain unproven and disabled"
+ndk_revision = "28.2.13676358"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "Wine"
+version = "11.0"
+source = "https://gitlab.winehq.org/wine/wine.git"
+revision = "db11d0fe6a169c457e23d007e20404643d067aa8"
+license = "LGPL-2.1-or-later"
+license_files = ["COPYING.LIB"]
+modifications = "the exact Git tree is exported without source patches; the Android x86_64/Bionic Unix side pre-includes strings.h after defining _GNU_SOURCE, PE files use pinned llvm-mingw, and the stale wineandroid.drv plus graphics/audio/font/media integrations are disabled for the headless baseline"
+build_scripts = "tools/build_wine_android.py builds the exact source with Android NDK r28c plus pinned llvm-mingw and emits a complete hash inventory; tools/verify_wine_android.py checks source pins, licenses, PE/ELF ABI, dependencies, stripping and 16 KiB LOAD alignment"
+notices = "Preserve LGPL notices, corresponding source availability, and relinking/modification rights; the current staged bundle is headless and not yet packaged or device-executed"
+ndk_revision = "28.2.13676358"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "llvm-mingw build toolchain"
+version = "20260616 (LLVM 22.1.8)"
+source = "https://github.com/mstorsjo/llvm-mingw.git"
+revision = "170b7e1ec4ad1d9264e6ba320cd4d02f96299c60"
+license = "Apache-2.0 WITH LLVM-exception and bundled mingw-w64/runtime licenses"
+license_files = ["LICENSE.TXT"]
+modifications = "none; the official ucrt Ubuntu 22.04 x86_64 release archive is used only as a build-time PE compiler and is not bundled"
+build_scripts = "tools/build_wine_android.py requires release archive SHA-256 534b92e067b22a6b4441f48ae9240a3341b17825d04d577eab0cf85c44b4deda and verifies LLVM 22.1.8 before building Wine PE files"
+notices = "Build-time tool only; preserve the official combined license file with any redistribution of the toolchain itself"
+pin_required = true
+integration_status = "integrated"
+
+# First source-only display/graphics/audio/input profile for the Wine fallback.
+# The Winlator superproject remains reference-only and no downloadable .tzst
+# component is imported. Every direct dependency below has its own immutable pin.
+
+[[component]]
+name = "Winlator Android display reference"
+version = "11.1.0 app gitlink"
+source = "https://github.com/brunodev85/winlator-app.git"
+revision = "86b60043afee150b9bd3567d24abe349d8a723c4"
+license = "LGPL-2.1-only"
+license_files = ["LICENSE"]
+modifications = "the exact checkout remains unchanged; tools/build_vortek_host_android.py exports it and applies a guarded build-only Android Port adaptation to the Vortek host: system Vulkan only, app-private cache, bounded SCM_RIGHTS, fixed ring mapping ownership, oversized-message rejection and no private AHardwareBuffer-fd shortcut; context JNI remains intentionally closed"
+build_scripts = "tools/audit_wine_profile_sources.py verifies the exact source boundary; tools/build_vortek_host_android.py builds the full ARM64/Bionic renderer with NDK r28c; tools/verify_vortek_host_android.py checks provenance, licenses, full-code retention, exact closed JNI surface, dependencies, stripping and 16 KiB alignment"
+notices = "Any downstream reuse must preserve LGPL notices, corresponding source and modification/relinking rights; do not import the Winlator APK or rootfs/component archives"
+pin_required = true
+integration_status = "source-acquired"
+
+[[component]]
+name = "Vortek Vulkan bridge"
+version = "2.1 gitlink"
+source = "https://github.com/brunodev85/vortek.git"
+revision = "ab7329c4b445a4abd9b9af91b8148e1ca41464fa"
+license = "LGPL-2.1-only"
+license_files = ["LICENSE"]
+modifications = "the exact checkout remains unchanged; a fail-closed exported x86_64/Bionic guest build replaces the fixed Winlator socket path with an app-provided absolute path, makes the client role explicit, and bounds/hardens SCM_RIGHTS handling; the matching Winlator-source ARM64 host is also built with only its system-Vulkan probe exported, so guest command execution remains closed"
+build_scripts = "tools/build_vortek_guest_android.py and tools/build_vortek_host_android.py export and adapt the exact guest/host trees with Vulkan-Headers 1.3.302 and NDK r28c; their strict verifiers check provenance, licenses, ABI, dependencies, exports, stripping, full host retention and 16 KiB alignment"
+notices = "Preserve LGPL source/relinking obligations; device capability must be probed before enabling DXVK and no prebuilt Winlator Vortek archive may be reused"
+pin_required = true
+integration_status = "source-acquired"
+
+[[component]]
+name = "Gladio OpenGL bridge"
+version = "1.0 gitlink"
+source = "https://github.com/brunodev85/gladio.git"
+revision = "eaa2a8d6eda3a1a6af755370ea9fac6cf7792ac3"
+license = "LGPL-2.1-only"
+license_files = ["LICENSE"]
+modifications = "none; source-only optional OpenGL/WineD3D fallback review; excluded from the first D3D11 profile until an independent compatibility gate exists"
+build_scripts = "future optional profile builder may export this exact tree and build the guest GL client plus Android GLES server after Vortek/DXVK"
+notices = "Preserve LGPL source/relinking obligations; upstream documents limited WineD3D compatibility, so this must not be advertised as a universal fallback"
+pin_required = true
+integration_status = "source-acquired"
+
+[[component]]
+name = "Vulkan-Headers"
+version = "1.3.302"
+source = "https://github.com/KhronosGroup/Vulkan-Headers.git"
+revision = "36872f9062b17b1a30b8ed1d81ca5ea6bb608a72"
+license = "Apache-2.0 OR MIT"
+license_files = ["LICENSE.md"]
+modifications = "none; include/vulkan and include/vk_video are consumed from this exact checkout by both staged Vortek builds; the x86_64 guest also receives a project-owned type-only Xlib shim"
+build_scripts = "tools/build_vortek_guest_android.py and tools/build_vortek_host_android.py copy only the required header trees; both strict verifiers check the exact revision, VK_HEADER_VERSION 302 and staged license"
+notices = "Preserve the dual-license/SPDX notices; this header-only source is not a Vulkan loader or driver and does not itself provide graphics support"
+pin_required = true
+integration_status = "source-acquired"
+
+[[component]]
+name = "DXVK"
+version = "2.6.1"
+source = "https://github.com/doitsujin/dxvk.git"
+revision = "2b1a284f8453baa2bd193709b67e5183074c74ba"
+license = "Zlib"
+license_files = ["LICENSE"]
+modifications = "the exact source and gitlink trees remain unchanged; a guarded build-only backport replaces the null-FS unordered-map empty key tuple with std::tuple(key), matching current upstream and libc++ 22; D3D8/32-bit/tests/linker build-id are disabled and deterministic PE timestamps are enforced"
+build_scripts = "tools/build_dxvk_x64.py exports all exact Git trees and builds D3D9/D3D10/D3D11/DXGI x64 DLLs with pinned llvm-mingw 20260616; tools/verify_dxvk_x64.py checks pins, licenses, hashes, deterministic PE32+ ABI, security flags, imports and exports"
+notices = "Preserve the zlib notice; profile selection must verify Vulkan 1.3 and required feature support before enabling DXVK 2.6.1"
+pin_required = true
+integration_status = "source-acquired"
+
+[[component]]
+name = "DXVK mingw-directx-headers submodule"
+version = "DXVK 2.6.1 gitlink"
+source = "https://github.com/Joshua-Ashton/mingw-directx-headers.git"
+revision = "9df86f2341616ef1888ae59919feaa6d4fad693d"
+license = "LGPL-2.1-or-later headers and bundled MinGW-w64 notices"
+license_files = ["COPYING.MinGW-w64.txt"]
+modifications = "none; exact header-only gitlink exported solely for the pinned DXVK x64 build"
+build_scripts = "tools/build_dxvk_x64.py verifies the DXVK gitlink and exports this exact tree; tools/verify_dxvk_x64.py verifies the staged notice"
+notices = "Preserve the bundled MinGW-w64/DirectX header notices; the header declarations do not add a runtime DLL"
+pin_required = true
+integration_status = "source-acquired"
+
+[[component]]
+name = "DXVK SPIRV-Headers submodule"
+version = "DXVK 2.6.1 gitlink"
+source = "https://github.com/KhronosGroup/SPIRV-Headers.git"
+revision = "8b246ff75c6615ba4532fe4fde20f1be090c3764"
+license = "MIT"
+license_files = ["LICENSE"]
+modifications = "none; exact header-only gitlink exported solely for the pinned DXVK x64 build"
+build_scripts = "tools/build_dxvk_x64.py verifies the DXVK gitlink and exports this exact tree; tools/verify_dxvk_x64.py verifies the staged license"
+notices = "Preserve the Khronos SPIR-V header copyright and permission notice"
+pin_required = true
+integration_status = "source-acquired"
+
+[[component]]
+name = "DXVK Vulkan-Headers submodule"
+version = "DXVK 2.6.1 gitlink"
+source = "https://github.com/KhronosGroup/Vulkan-Headers.git"
+revision = "234c4b7370a8ea3239a214c9e871e4b17c89f4ab"
+license = "Apache-2.0 OR MIT"
+license_files = ["LICENSE.md"]
+modifications = "none; exact header-only DXVK gitlink, distinct from the newer Vortek protocol header pin"
+build_scripts = "tools/build_dxvk_x64.py verifies the DXVK gitlink and exports this exact tree; tools/verify_dxvk_x64.py verifies the staged license"
+notices = "Preserve the dual-license/SPDX notices; this source supplies compile-time headers only"
+pin_required = true
+integration_status = "source-acquired"
+
+[[component]]
+name = "DXVK libdisplay-info submodule"
+version = "DXVK 2.6.1 windows gitlink"
+source = "https://github.com/doitsujin/libdisplay-info.git"
+revision = "275e6459c7ab1ddd4b125f28d0440716e4888078"
+license = "MIT"
+license_files = ["LICENSE"]
+modifications = "none; exact gitlink is statically linked into the pinned DXVK x64 DLLs"
+build_scripts = "tools/build_dxvk_x64.py verifies and exports this exact fallback subproject; tools/verify_dxvk_x64.py verifies the staged license and final DLL imports"
+notices = "Preserve the libdisplay-info copyright and permission notice with the DXVK profile"
+pin_required = true
+integration_status = "source-acquired"
+
+[[component]]
+name = "alsa-lib"
+version = "1.2.13"
+source = "https://github.com/alsa-project/alsa-lib.git"
+revision = "785fd327ada6fc1778a2bb21176cb66705eb6b33"
+license = "LGPL-2.1-or-later"
+license_files = ["COPYING"]
+modifications = "selected source-only for an x86_64/Bionic libasound and Android AServer PCM path; Wine is not rebuilt with ALSA until this dependency and the host server pass their gates"
+build_scripts = "future Wine profile builder must cross-build this exact source for Android x86_64, build a bounded AServer PCM plugin and verify ABI, dependencies, symbols, hashes and license"
+notices = "Preserve LGPL source/relinking obligations; the Android AServer protocol remains separately tied to the pinned Winlator display reference and must be audited before reuse"
+pin_required = true
+integration_status = "source-acquired"
+
+[[component]]
+name = "mkxp-z engine source"
+version = "upstream revision 2026-08-08"
+source = "https://github.com/mkxp-z/mkxp-z.git"
+revision = "826929eeb3ebc4b887c011604919217a790770f4"
+license = "GPL-2.0-or-later; GPL-3.0-or-later when HTTPS/OpenSSL is enabled"
+license_files = ["COPYING"]
+modifications = "pinned upstream sources compiled as an Android static engine with generated embedded assets, GLES2, MRI 3.1, MiniFFI, typed Android runtime-options JSON5 overlay hook and the SDL2_ttf 2.24 struct-tag compatibility define; HTTPS/OpenSSL and Steamworks remain disabled"
+build_scripts = "runtime-mkxp/src/main/cpp/cmake/mkxp-z.cmake mirrors the reviewed upstream Meson source graph for arm64-v8a/x86_64; patch-mkxp-config.cmake is fail-closed against source drift"
+notices = "MKXP/MKXP-Z copyright and GPL source-offer obligations apply; HTTPS remains disabled until separately reviewed"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "Ruby MRI"
+version = "3.1.7"
+source = "https://github.com/ruby/ruby.git"
+revision = "0a3704f218f0aec7f92f3a46a2293175b0a7d2b3"
+license = "Ruby OR BSD-2-Clause"
+license_files = ["COPYING"]
+modifications = "pinned source cross-built for Android as verified core and static-extension archives; zlib, encodings and transcoders are retained in the final MKXP runtime with whole-archive linkage"
+build_scripts = "tools/build_ruby_android.py performs pinned source export, host-generated prerequisites, Android NDK core/extension cross-build and public-header staging for arm64-v8a/x86_64; tools/verify_ruby_android.py verifies provenance, core/extension digests, ABI and embedding/extension symbols"
+notices = "Preserve Ruby COPYING and component-specific notices"
+ndk_revision = "28.2.13676358"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "SDL2"
+version = "2.32.10"
+source = "https://github.com/libsdl-org/SDL.git"
+revision = "5d249570393f7a37e037abf22cd6012a4cc56a71"
+license = "Zlib"
+license_files = ["LICENSE.txt"]
+modifications = "none; pinned source acquired in ignored local cache"
+build_scripts = "checked-in Android NDK CMake static build for arm64-v8a and x86_64"
+notices = "Preserve SDL license text"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "SDL2_image"
+version = "2.8.8"
+source = "https://github.com/libsdl-org/SDL_image.git"
+revision = "c1bf2245b0ba63a25afe2f8574d305feca25af77"
+license = "Zlib"
+license_files = ["LICENSE.txt"]
+modifications = "pinned source built with only STB-backed PNG/JPEG plus built-in GIF; AVIF/JXL/TIFF/WebP and other optional loaders are disabled"
+build_scripts = "checked-in Android NDK CMake static build for arm64-v8a/x86_64"
+notices = "Preserve SDL_image and codec license texts"
+pin_required = true
+integration_status = "source-acquired"
+
+[[component]]
+name = "SDL2_ttf"
+version = "2.24.0"
+source = "https://github.com/libsdl-org/SDL_ttf.git"
+revision = "2a891473eaf05ba1707a4b7913e6c4db7de7458a"
+license = "Zlib"
+license_files = ["LICENSE.txt"]
+modifications = "none; pinned source acquired in ignored local cache"
+build_scripts = "checked-in Android NDK CMake static build with pinned FreeType and HarfBuzz for arm64-v8a/x86_64"
+notices = "Preserve SDL_ttf and font-stack license texts"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "SDL_sound"
+version = "2.0.4"
+source = "https://github.com/icculus/SDL_sound.git"
+revision = "c54fd4a82e8ad709412dad6a714d9418c78715d2"
+license = "Zlib"
+license_files = ["LICENSE.txt"]
+modifications = "none; pinned source acquired in ignored local cache"
+build_scripts = "checked-in Android NDK CMake static build with pinned SDL2/Ogg/Vorbis for arm64-v8a/x86_64"
+notices = "Preserve SDL_sound and decoder dependency license texts"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "PhysicsFS"
+version = "3.2.0"
+source = "https://github.com/icculus/physfs.git"
+revision = "eb3383b532c5f74bfeb42ec306ba2cf80eed988c"
+license = "Zlib"
+license_files = ["LICENSE.txt"]
+modifications = "none; pinned source acquired in ignored local cache"
+build_scripts = "checked-in Android NDK CMake static build for arm64-v8a and x86_64"
+notices = "Preserve PhysicsFS license text"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "OpenAL Soft"
+version = "1.24.3"
+source = "https://github.com/kcat/openal-soft.git"
+revision = "dc7d7054a5b4f3bec1dc23a42fd616a0847af948"
+license = "LGPL-2.0-or-later"
+license_files = ["COPYING"]
+modifications = "none; pinned source acquired in ignored local cache"
+build_scripts = "checked-in Android NDK CMake shared build for arm64-v8a/x86_64"
+notices = "Preserve LGPL notices, relinking rights, and corresponding source availability"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "FreeType"
+version = "2.13.3"
+source = "https://github.com/freetype/freetype.git"
+revision = "42608f77f20749dd6ddc9e0536788eaad70ea4b5"
+license = "FTL OR GPL-2.0-only"
+license_files = ["LICENSE.TXT"]
+modifications = "none; pinned source acquired in ignored local cache"
+build_scripts = "checked-in Android NDK CMake static build for arm64-v8a/x86_64; optional codecs and HarfBuzz-in-FreeType disabled"
+notices = "Use the FreeType License path and preserve attribution"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "HarfBuzz"
+version = "10.2.0"
+source = "https://github.com/harfbuzz/harfbuzz.git"
+revision = "7b27c8edd46c674e01dd226fa9e1aa7549f5c436"
+license = "MIT"
+license_files = ["COPYING"]
+modifications = "none; pinned source acquired in ignored local cache"
+build_scripts = "checked-in Android NDK CMake static build for arm64-v8a/x86_64 with FreeType helpers; utilities/subset/ICU/GLib/Cairo disabled"
+notices = "Preserve HarfBuzz copyright and permission notice"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "libogg"
+version = "1.3.5"
+source = "https://github.com/xiph/ogg.git"
+revision = "e1774cd77f471443541596e09078e78fdc342e4f"
+license = "BSD-3-Clause"
+license_files = ["COPYING"]
+modifications = "none; pinned source acquired in ignored local cache"
+build_scripts = "checked-in Android NDK CMake static build for arm64-v8a/x86_64"
+notices = "Preserve Xiph.Org copyright and license text"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "libvorbis"
+version = "1.3.7"
+source = "https://github.com/xiph/vorbis.git"
+revision = "0657aee69dec8508a0011f47f3b69d7538e9d262"
+license = "BSD-3-Clause"
+license_files = ["COPYING"]
+modifications = "none; pinned source acquired in ignored local cache"
+build_scripts = "checked-in Android NDK CMake static build for arm64-v8a/x86_64"
+notices = "Preserve Xiph.Org copyright and license text"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "libtheora"
+version = "upstream revision 28fd5ec"
+source = "https://github.com/xiph/theora.git"
+revision = "28fd5ec77f0ad0e07a371cef1047828116f6bd8a"
+license = "BSD-3-Clause"
+license_files = ["COPYING"]
+modifications = "none; pinned source acquired in ignored local cache and built as the direct mkxp-z Theora decoder dependency"
+build_scripts = "checked-in Android NDK CMake static decoder build with pinned libogg/libvorbis; examples, encoder tools and documentation disabled"
+notices = "Preserve Xiph.Org copyright and BSD license text"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "libjpeg-turbo"
+version = "3.1.0"
+source = "https://github.com/libjpeg-turbo/libjpeg-turbo.git"
+revision = "20ade4dea9589515a69793e447a6c6220b464535"
+license = "BSD-3-Clause AND IJG AND Zlib"
+license_files = ["LICENSE.md"]
+modifications = "none; pinned source acquired in ignored local cache"
+build_scripts = "future Android NDK CMake build"
+notices = "Preserve all libjpeg-turbo, IJG, and zlib license notices"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "pixman"
+version = "0.46.4"
+source = "https://gitlab.freedesktop.org/pixman/pixman.git"
+revision = "9cc163c9da0fb4da430641715313d95a6ec466d9"
+license = "MIT"
+license_files = ["COPYING"]
+modifications = "pinned generic C source set built without optional architecture assembly, demos, tests, GTK or libpng test helpers"
+build_scripts = "checked-in Android NDK static CMake build for arm64-v8a/x86_64 with explicit generated feature contract"
+notices = "Preserve pixman copyright and permission notices"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "uchardet"
+version = "0.0.8"
+source = "https://gitlab.freedesktop.org/uchardet/uchardet.git"
+revision = "ae6302a016088ad07177f86d417b20010053632b"
+license = "MPL-1.1 OR GPL-2.0-or-later OR LGPL-2.1-or-later"
+license_files = ["COPYING"]
+modifications = "pinned library sources built without CLI, tests or SSE probing"
+build_scripts = "checked-in Android NDK static CMake build for arm64-v8a/x86_64"
+notices = "Preserve uchardet tri-license and source notices"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "GNU libiconv"
+version = "1.19"
+source = "https://git.savannah.gnu.org/git/libiconv.git"
+revision = "a8850dc314a906b7bbe49a7c60424c7b10f57236"
+license = "LGPL-2.1-or-later for libiconv/libcharset"
+license_files = ["COPYING.LIB"]
+modifications = "pinned libiconv and libcharset sources built as static PIC archives; program binaries, NLS, rpath and relocation support are excluded"
+build_scripts = "tools/build_libiconv_android.py and tools/verify_libiconv_android.py provide provenance-checked Android NDK archives for arm64-v8a/x86_64"
+notices = "Preserve GNU libiconv LGPL notices and corresponding source availability"
+pin_required = true
+integration_status = "integrated"
+
+[[component]]
+name = "GNU gnulib"
+version = "pinned build prerequisite 2026-08-10"
+source = "https://git.savannah.gnu.org/git/gnulib.git"
+revision = "e58caabb1f4aa9fde7cce13704f994e5848c1883"
+license = "GPL-3.0-or-later with LGPL-covered generated modules"
+license_files = ["COPYING"]
+modifications = "pinned only as the host-generated build prerequisite for GNU libiconv; no gnulib runtime is linked"
+build_scripts = "tools/build_libiconv_android.py exports this exact revision via GNULIB_SRCDIR"
+notices = "Preserve gnulib source notices; generated files remain ignored build output"
+pin_required = true
+integration_status = "integrated"

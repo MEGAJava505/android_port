@@ -120,6 +120,28 @@ class RuntimeRoutePlannerTest {
     }
 
     @Test
+    fun `skips a verified artifact without an executable service`() {
+        val unavailable = installed("web-rpgm", EngineKind.HTML5).copy(
+            runnable = false,
+            unavailableDetail = "verified APK is not installed",
+        )
+
+        val plan = RuntimeRoutePlanner.plan(
+            engine = EngineKind.HTML5,
+            candidates = listOf(
+                RuntimeCandidate("web-rpgm", 100, "preferred"),
+                RuntimeCandidate("wine-box64", 50, "fallback"),
+            ),
+            installedRuntimes = listOf(unavailable, installed("wine-box64", EngineKind.HTML5)),
+            device = device,
+        )
+
+        assertEquals("wine-box64", plan.selected?.runtime?.manifest?.runtimeId)
+        assertEquals(RuntimeRouteRejectionCode.RUNTIME_NOT_RUNNABLE, plan.rejections.single().code)
+        assertTrue(plan.rejections.single().detail.contains("not installed"))
+    }
+
+    @Test
     fun `reports no candidates without pretending that a runtime exists`() {
         val plan = RuntimeRoutePlanner.plan(EngineKind.UNKNOWN, emptyList(), emptyList(), device)
 
@@ -157,6 +179,24 @@ class RuntimeRoutePlannerTest {
         )
 
         assertEquals("wine-box64", plan.selected?.runtime?.manifest?.runtimeId)
+    }
+
+    @Test
+    fun `honors a recipe runtime version constraint before selecting a route`() {
+        val plan = RuntimeRoutePlanner.plan(
+            engine = EngineKind.HTML5,
+            candidates = listOf(RuntimeCandidate("web-rpgm", 100, "adapter"), RuntimeCandidate("wine-box64", 50, "fallback")),
+            installedRuntimes = listOf(
+                installed("web-rpgm", EngineKind.HTML5, version = "1.0.0"),
+                installed("web-rpgm", EngineKind.HTML5, version = "2.0.0"),
+                installed("wine-box64", EngineKind.HTML5),
+            ),
+            device = device,
+            runtimeVersionConstraints = mapOf("web-rpgm" to ">=1.5.0 <2.0.0"),
+        )
+
+        assertEquals("wine-box64", plan.selected?.runtime?.manifest?.runtimeId)
+        assertTrue(plan.rejections.any { it.code == RuntimeRouteRejectionCode.RUNTIME_VERSION_UNSUPPORTED })
     }
 
     private fun installed(

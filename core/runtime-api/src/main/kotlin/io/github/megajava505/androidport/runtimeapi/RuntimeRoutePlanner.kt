@@ -12,17 +12,21 @@ data class RuntimeDeviceProfile(
 data class InstalledRuntime(
     val manifest: RuntimeManifest,
     val verified: Boolean,
+    val runnable: Boolean = true,
+    val unavailableDetail: String? = null,
 )
 
 enum class RuntimeRouteRejectionCode {
     NO_CANDIDATES,
     MISSING_RUNTIME,
     UNVERIFIED_RUNTIME,
+    RUNTIME_NOT_RUNNABLE,
     INVALID_MANIFEST,
     ENGINE_UNSUPPORTED,
     ANDROID_API_UNSUPPORTED,
     ABI_UNSUPPORTED,
     PAGE_SIZE_UNSUPPORTED,
+    RUNTIME_VERSION_UNSUPPORTED,
 }
 
 data class RuntimeRouteRejection(
@@ -53,6 +57,7 @@ object RuntimeRoutePlanner {
         device: RuntimeDeviceProfile,
         preferredRuntimeId: String? = null,
         preferredRuntimeVersions: Map<String, String> = emptyMap(),
+        runtimeVersionConstraints: Map<String, String> = emptyMap(),
     ): RuntimeRoutePlan {
         if (candidates.isEmpty()) {
             return RuntimeRoutePlan(
@@ -92,7 +97,7 @@ object RuntimeRoutePlanner {
                 return@forEach
             }
             val compatible = runtimes.firstOrNull { runtime ->
-                checkCompatibility(candidate, runtime, engine, device, rejections)
+                checkCompatibility(candidate, runtime, engine, device, runtimeVersionConstraints, rejections)
             }
             if (compatible != null) return RuntimeRoutePlan(RuntimeRoute(candidate, compatible), rejections)
         }
@@ -111,6 +116,7 @@ object RuntimeRoutePlanner {
         runtime: InstalledRuntime,
         engine: EngineKind,
         device: RuntimeDeviceProfile,
+        runtimeVersionConstraints: Map<String, String>,
         rejections: MutableList<RuntimeRouteRejection>,
     ): Boolean {
         val version = runtime.manifest.runtimeVersion
@@ -121,6 +127,15 @@ object RuntimeRoutePlanner {
         if (!runtime.verified) return reject(
             RuntimeRouteRejectionCode.UNVERIFIED_RUNTIME,
             "runtime manifest or artifact is not verified",
+        )
+        if (!runtime.runnable) return reject(
+            RuntimeRouteRejectionCode.RUNTIME_NOT_RUNNABLE,
+            runtime.unavailableDetail ?: "runtime has no available executable entry point",
+        )
+        val constraint = runtimeVersionConstraints[candidate.runtimeId]
+        if (constraint != null && !versionSatisfies(version, constraint)) return reject(
+            RuntimeRouteRejectionCode.RUNTIME_VERSION_UNSUPPORTED,
+            "version does not satisfy compatibility constraint $constraint",
         )
         val violations = RuntimeManifestValidator.validate(runtime.manifest)
         if (violations.isNotEmpty()) return reject(
@@ -146,6 +161,27 @@ object RuntimeRoutePlanner {
             )
         }
         return true
+    }
+
+    private fun versionSatisfies(version: String, constraint: String): Boolean {
+        if (constraint == "*") return true
+        val tokenPattern = Regex("^(>=|<=|>|<|=)?([0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9A-Za-z.-]+)?)$")
+        val tokens = constraint.trim().split(Regex("\\s+"))
+        if (tokens.isEmpty() || tokens.any { it.isBlank() }) return false
+        return tokens.all { token ->
+            val match = tokenPattern.matchEntire(token) ?: return@all false
+            val operator = match.groupValues[1].ifBlank { "=" }
+            val target = match.groupValues[2]
+            val comparison = compareVersions(version, target)
+            when (operator) {
+                ">=" -> comparison >= 0
+                "<=" -> comparison <= 0
+                ">" -> comparison > 0
+                "<" -> comparison < 0
+                "=" -> comparison == 0
+                else -> false
+            }
+        }
     }
 
     private fun compareVersions(first: String, second: String): Int {

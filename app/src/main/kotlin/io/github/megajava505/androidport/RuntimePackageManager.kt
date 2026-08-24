@@ -4,8 +4,12 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import io.github.megajava505.androidport.runtimeapi.RuntimeCatalogEntry
+import io.github.megajava505.androidport.runtimewine.WineBundleInstallResult
+import io.github.megajava505.androidport.runtimewine.WineRuntimeArtifactContract
+import io.github.megajava505.androidport.runtimewine.WineRuntimeProvisioner
 import io.github.megajava505.androidport.trust.InstalledRuntimeArtifact
 import io.github.megajava505.androidport.trust.ManifestTrustStore
+import io.github.megajava505.androidport.trust.ReleaseTrustRoots
 import io.github.megajava505.androidport.trust.RuntimeArtifactInstallResult
 import io.github.megajava505.androidport.trust.RuntimeArtifactInstaller
 import io.github.megajava505.androidport.trust.RuntimeArtifactPackageInstaller
@@ -22,18 +26,20 @@ internal data class RuntimePackageInstallReport(
     val result: RuntimeArtifactInstallResult,
     val installed: InstalledRuntimeArtifact?,
     val verifiedRuntimes: List<InstalledRuntimeArtifact>,
+    val activation: WineBundleInstallResult? = null,
 )
 
 /** Android-facing storage and import boundary for signed runtime packages. */
 internal class RuntimePackageManager(
     context: Context,
-    trustedKeys: Iterable<TrustedSigningKey> = RuntimeReleaseTrustRoots.keys,
+    trustedKeys: Iterable<TrustedSigningKey> = ReleaseTrustRoots.keys,
     private val maxPackageBytes: Long = MAX_PACKAGE_BYTES,
 ) {
     private val applicationContext = context.applicationContext
     private val runtimeRoot: Path = applicationContext.filesDir.toPath().resolve(RUNTIME_DIRECTORY)
     private val installer: RuntimeArtifactInstaller
     private val packageInstaller: RuntimeArtifactPackageInstaller
+    private val wineProvisioner = WineRuntimeProvisioner(applicationContext.filesDir.toPath())
 
     val hasTrustedReleaseKeys: Boolean
 
@@ -56,11 +62,7 @@ internal class RuntimePackageManager(
             val result = source.use { input ->
                 packageInstaller.install(input, stagingDirectory)
             }
-            val verifiedRuntimes = if (result.verification.trusted) listVerified() else emptyList()
-            val installed = result.artifactPath?.let { artifactPath ->
-                verifiedRuntimes.firstOrNull { it.artifactPath == artifactPath }
-            }
-            RuntimePackageInstallReport(result, installed, verifiedRuntimes)
+            createReport(result)
         } finally {
             runCatching { Files.deleteIfExists(stagingDirectory) }
         }
@@ -78,11 +80,7 @@ internal class RuntimePackageManager(
             val result = activeConnection.inputStream.use { input ->
                 packageInstaller.install(input, stagingDirectory, entry)
             }
-            val verifiedRuntimes = if (result.verification.trusted) listVerified() else emptyList()
-            val installed = result.artifactPath?.let { artifactPath ->
-                verifiedRuntimes.firstOrNull { it.artifactPath == artifactPath }
-            }
-            RuntimePackageInstallReport(result, installed, verifiedRuntimes)
+            createReport(result)
         } finally {
             connection?.disconnect()
             runCatching { Files.deleteIfExists(stagingDirectory) }
@@ -91,6 +89,17 @@ internal class RuntimePackageManager(
 
     fun listVerified(): List<InstalledRuntimeArtifact> = installer.listInstalled()
         .filter { it.verification.trusted }
+
+    private fun createReport(result: RuntimeArtifactInstallResult): RuntimePackageInstallReport {
+        val verifiedRuntimes = if (result.verification.trusted) listVerified() else emptyList()
+        val installed = result.artifactPath?.let { artifactPath ->
+            verifiedRuntimes.firstOrNull { it.artifactPath == artifactPath }
+        }
+        val activation = installed
+            ?.takeIf { it.manifest.runtimeId == WineRuntimeArtifactContract.RUNTIME_ID }
+            ?.let { wineProvisioner.provision(it.manifest, it.artifactPath) }
+        return RuntimePackageInstallReport(result, installed, verifiedRuntimes, activation)
+    }
 
     private fun openCatalogConnection(entry: RuntimeCatalogEntry): HttpsURLConnection {
         val connection = URI(entry.packageUrl).toURL().openConnection() as? HttpsURLConnection
@@ -127,9 +136,4 @@ internal class RuntimePackageManager(
         const val CONNECT_TIMEOUT_MILLIS = 15_000
         const val READ_TIMEOUT_MILLIS = 60_000
     }
-}
-
-/** Deliberately empty until a project-controlled release public key is selected and pinned. */
-internal object RuntimeReleaseTrustRoots {
-    val keys: List<TrustedSigningKey> = emptyList()
 }

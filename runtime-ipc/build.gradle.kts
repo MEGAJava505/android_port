@@ -5,7 +5,6 @@ plugins {
 android {
     namespace = "io.github.megajava505.androidport.runtimeipc"
     compileSdk = 36
-    enableKotlin = false
 
     defaultConfig {
         minSdk = 29
@@ -14,4 +13,9 @@ android {
     buildFeatures {
         aidl = true
     }
+}
+
+dependencies {
+    api(project(":core:detection"))
+    api(project(":core:runtime-api"))
 }

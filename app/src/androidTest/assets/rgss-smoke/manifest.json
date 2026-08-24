@@ -1,0 +1,106 @@
+{
+  "fixtureVersion": 2,
+  "schemaVersion": 1,
+  "variants": [
+    {
+      "archive": "rgss1-smoke.zip",
+      "archiveSha256": "38f799c912c07c91db68a2993e964d94b8671bd9b2f85ed7301e3136095cf97b",
+      "compatibilityModule": false,
+      "engine": "RPG_MAKER_XP",
+      "files": {
+        "Audio/SE/smoke.wav": "484c0edff5b467153624cf1a4b1248dc7e9de0b4f0749513b4a02b66e6afb2f9",
+        "Data/Scripts.rxdata": "a4966cbdf8630ea578bcc5a5913548b15f44648fe80e72b401c9917c8268de9c",
+        "Game.ini": "249497f1ce8bc91f244cc94e70c045e2052cd3bd56066d419609bfa79eb28a62",
+        "RTP/AndroidPortSmoke/Graphics/Pictures/rtp-smoke.png": "ffe14471529b441d5a4be1edca8a260cf27ec9a9353cd4f03a2215c5e2cb0b04"
+      },
+      "firstRun": {
+        "color": "green",
+        "saveRun": 1
+      },
+      "id": "rgss1",
+      "library": "RGSS104E.dll",
+      "requiresConfirmInput": true,
+      "saveName": "Save01.rxdata",
+      "scriptsPath": "Data/Scripts.rxdata",
+      "subsequentRun": {
+        "color": "blue",
+        "saveRun": "increments"
+      }
+    },
+    {
+      "archive": "rgss2-smoke.zip",
+      "archiveSha256": "d796f141bb610ab8b623774f6c9a333f51b340c32ab7d2949758c1345e342299",
+      "compatibilityModule": false,
+      "engine": "RPG_MAKER_VX",
+      "files": {
+        "Audio/SE/smoke.wav": "484c0edff5b467153624cf1a4b1248dc7e9de0b4f0749513b4a02b66e6afb2f9",
+        "Data/Scripts.rvdata": "ac4ec07cb7c2d675bfa57bd6dd2e71446dda653d0b1c8325cdc57744873b06ed",
+        "Game.ini": "75188afb15ddf30c2da2adddb8bd2751310d3b1535b4f9fd044cb7fc33a54962",
+        "RTP/AndroidPortSmoke/Graphics/Pictures/rtp-smoke.png": "ffe14471529b441d5a4be1edca8a260cf27ec9a9353cd4f03a2215c5e2cb0b04"
+      },
+      "firstRun": {
+        "color": "green",
+        "saveRun": 1
+      },
+      "id": "rgss2",
+      "library": "RGSS202E.dll",
+      "requiresConfirmInput": true,
+      "saveName": "Save01.rvdata",
+      "scriptsPath": "Data/Scripts.rvdata",
+      "subsequentRun": {
+        "color": "blue",
+        "saveRun": "increments"
+      }
+    },
+    {
+      "archive": "rgss3-smoke.zip",
+      "archiveSha256": "01f4a5f3ca55b2a6b330caad0e65065d12675df391bb98f7037b26d1d5c44667",
+      "compatibilityModule": false,
+      "engine": "RPG_MAKER_VX_ACE",
+      "files": {
+        "Audio/SE/smoke.wav": "484c0edff5b467153624cf1a4b1248dc7e9de0b4f0749513b4a02b66e6afb2f9",
+        "Data/Scripts.rvdata2": "00c6673fa91d3b6a1f981021354e2bee239f7c9062c0194b4a960ebad2a7818d",
+        "Game.ini": "3945d31d8d5f9308ed6fe0b1da7bb8fdacfdb1a105baedb4c59d5869606a5f8e",
+        "RTP/AndroidPortSmoke/Graphics/Pictures/rtp-smoke.png": "ffe14471529b441d5a4be1edca8a260cf27ec9a9353cd4f03a2215c5e2cb0b04"
+      },
+      "firstRun": {
+        "color": "green",
+        "saveRun": 1
+      },
+      "id": "rgss3",
+      "library": "RGSS301.dll",
+      "requiresConfirmInput": true,
+      "saveName": "Save01.rvdata2",
+      "scriptsPath": "Data/Scripts.rvdata2",
+      "subsequentRun": {
+        "color": "blue",
+        "saveRun": "increments"
+      }
+    },
+    {
+      "archive": "rgss3-compat-smoke.zip",
+      "archiveSha256": "de48b642c6bb1f72e5891cb4cffe76b631ad8527887f08fc9a6ff33f0fd104b1",
+      "compatibilityModule": true,
+      "engine": "RPG_MAKER_VX_ACE",
+      "files": {
+        "Audio/SE/smoke.wav": "484c0edff5b467153624cf1a4b1248dc7e9de0b4f0749513b4a02b66e6afb2f9",
+        "Data/Scripts.rvdata2": "e6d2876b1ecc6be79393b60e4b511094f6d5b24e438b1a8c415e4a193e3ea2a8",
+        "Game.ini": "a4909a84318708ed20a3d9353475af94d0b58200a63f220737ef2ad6f80043db",
+        "RTP/AndroidPortSmoke/Graphics/Pictures/rtp-smoke.png": "ffe14471529b441d5a4be1edca8a260cf27ec9a9353cd4f03a2215c5e2cb0b04"
+      },
+      "firstRun": {
+        "color": "green",
+        "saveRun": 1
+      },
+      "id": "rgss3-compat",
+      "library": "RGSS301.dll",
+      "requiresConfirmInput": true,
+      "saveName": "Save01.rvdata2",
+      "scriptsPath": "Data/Scripts.rvdata2",
+      "subsequentRun": {
+        "color": "blue",
+        "saveRun": "increments"
+      }
+    }
+  ]
+}

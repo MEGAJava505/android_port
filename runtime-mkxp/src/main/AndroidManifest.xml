@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:glEsVersion="0x00020000" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.gamepad" android:required="false" />
+    <uses-feature android:name="android.hardware.usb.host" android:required="false" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+
+    <application>
+        <activity
+            android:name=".MkxpRuntimeActivity"
+            android:alwaysRetainTaskState="true"
+            android:configChanges="layoutDirection|locale|orientation|uiMode|screenLayout|screenSize|smallestScreenSize|keyboard|keyboardHidden|navigation"
+            android:exported="false"
+            android:hardwareAccelerated="true"
+            android:preferMinimalPostProcessing="true"
+            android:process=":mkxp_runtime" />
+        <service
+            android:name=".MkxpRuntimeService"
+            android:exported="false"
+            android:process=":mkxp_runtime">
+            <intent-filter>
+                <action android:name="io.github.megajava505.androidport.runtimeipc.RUNTIME_SERVICE_V1" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

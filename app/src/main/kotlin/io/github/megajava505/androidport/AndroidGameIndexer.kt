@@ -22,6 +22,7 @@ import io.github.megajava505.androidport.detection.PeAnalyzer
 import io.github.megajava505.androidport.detection.SafeRelativePath
 import io.github.megajava505.androidport.detection.RuntimeCandidate
 import io.github.megajava505.androidport.detection.RenPyVersionProbe
+import io.github.megajava505.androidport.detection.RpgMakerNativeDependencyProbe
 import io.github.megajava505.androidport.detection.RpgMakerRuntimeProbe
 import io.github.megajava505.androidport.detection.WebRuntimeDecision
 import io.github.megajava505.androidport.detection.WebRuntimeProbe
@@ -187,15 +188,48 @@ class AndroidGameIndexer(
             EngineKind.RPG_MAKER_VX_ACE,
             -> {
                 val assessment = RpgMakerRuntimeProbe.assess(index, detected.primary.engine, reader)
-                val candidate = assessment.runtimeCandidate()
+                val nativeAssessment = when (detected.primary.engine) {
+                    EngineKind.RPG_MAKER_XP,
+                    EngineKind.RPG_MAKER_VX,
+                    EngineKind.RPG_MAKER_VX_ACE,
+                    -> RpgMakerNativeDependencyProbe.assess(index, reader)
+                    else -> null
+                }
+                val requiresAdapter = nativeAssessment?.requiresCompatibilityAdapter == true
+                val candidate = assessment.runtimeCandidate().let { base ->
+                    if (requiresAdapter) {
+                        base.copy(reason = base.reason + "; plain scripts require a Win32/native compatibility adapter")
+                    } else {
+                        base
+                    }
+                }
+                val fallback = if (requiresAdapter) {
+                    val existing = detected.primary.runtimeCandidates.firstOrNull {
+                        it.runtimeId.startsWith("wine", ignoreCase = true)
+                    }
+                    existing?.copy(
+                        score = maxOf(existing.score, 80),
+                        reason = "Windows fallback for unadapted Win32API or native DLL dependencies",
+                    ) ?: RuntimeCandidate(
+                        runtimeId = "wine-safe",
+                        score = 80,
+                        reason = "Windows fallback for unadapted Win32API or native DLL dependencies",
+                    )
+                } else {
+                    null
+                }
+                val replacementIds = setOfNotNull(candidate.runtimeId, fallback?.runtimeId)
                 detected.copy(
                     primary = detected.primary.copy(
-                        evidence = detected.primary.evidence + listOfNotNull(assessment.evidence()),
-                        runtimeCandidates = listOf(candidate) + detected.primary.runtimeCandidates.filterNot {
-                            it.runtimeId == candidate.runtimeId
-                        },
+                        evidence = detected.primary.evidence +
+                            listOfNotNull(assessment.evidence()) +
+                            nativeAssessment?.evidence().orEmpty(),
+                        runtimeCandidates = listOfNotNull(candidate, fallback) +
+                            detected.primary.runtimeCandidates.filterNot { it.runtimeId in replacementIds },
                     ),
-                    indexWarnings = detected.indexWarnings + assessment.warnings,
+                    indexWarnings = detected.indexWarnings +
+                        assessment.warnings +
+                        nativeAssessment?.warnings.orEmpty(),
                 )
             }
 
